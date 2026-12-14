@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "AI 网络管理",
+  "version": "0.6.0",
+  "minimum_chrome_version": "116",
+  "description": "仅让 Claude、Gemini 及指定专属服务通过本机管理器连接。启用前检查浏览器代理设置，重载标签需确认。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqMMn3uQJQ0j+K5XoYYbMJi/smZGl7ADlm43fb4fV5KZGHBB6X2kaDKarzUBEjGc0fNgarqAq32sgQAbh7lPZCPWZy2qJn8bYYI+755JBPzDiGeOqcLHNhhf7wwX52ckJ6qi53L/gdtdP7zjPQytATSYtfqq1PU3sNplQ+URTXGfpbhDt97g6bYZlTNoF2WNrWK1n/vlObPYDyWev4JyerY6dTp6DeXohb/kCixtXfEtvnDJwlOtNXJGuMBA1KsknA/MXF+CLDP3UF2EVxtAESthTP13bPgXwYwJX5f0c6Xve06d7zcLe4qPj8pQ7xuDxIB1C/JAPdz53pQkSfSb4QwIDAQAB",
+  "permissions": [
+    "proxy",
+    "storage",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "*://*.claude.ai/*",
+    "*://*.claude.com/*",
+    "*://*.claudeusercontent.com/*",
+    "*://*.claudeassets.com/*",
+    "*://assets-proxy.anthropic.com/*",
+    "*://api.anthropic.com/*",
+    "*://console.anthropic.com/*",
+    "*://*.gemini.google.com/*",
+    "*://gemini.google/*",
+    "*://generativelanguage.googleapis.com/*"
+  ],
+  "incognito": "not_allowed",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "AI 网络管理",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:18765; base-uri 'none';"
+  }
+}

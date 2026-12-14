@@ -1,0 +1,17 @@
+# Rebuild with the official Windows x64 CPython 3.11.9 distribution.
+# Keep Addons and Essentials together. The web checker requires both
+# QtWebEngineProcess/Chromium resources and the matching ICU data.
+PySide6==6.10.2
+PySide6_Essentials==6.10.2
+PySide6_Addons==6.10.2
+shiboken6==6.10.2
+PyYAML==6.0.3
+psutil==7.2.2
+pywin32==311
+PyInstaller==6.22.2
+pyinstaller-hooks-contrib==2026.7
+pywin32-ctypes==0.2.3
+pefile==2024.8.26
+altgraph==0.17.5
+packaging==26.0
+setuptools==65.5.0

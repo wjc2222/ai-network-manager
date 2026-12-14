@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light;
+  font: 13px/1.55 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  color:#252522;
+  background:#fbfaf8;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {width:358px; margin:0; padding:18px 18px 15px}
+header, .list div, .choice {display:flex; align-items:center; gap:10px}
+header {margin-bottom:16px}
+h1,h2,h3,p {margin:0}
+h1 {font-size:17px; font-weight:650; letter-spacing:.2px; flex:1}
+h2 {font-size:16px; font-weight:650; display:flex; align-items:center; gap:9px}
+h3 {font-size:14px}
+button {font:inherit; font-weight:600; color:#383733; width:100%; min-height:37px; border-radius:9px;
+        border:1px solid #dedcd6; background:white; padding:7px 12px; cursor:pointer}
+button:hover:enabled {background:#f0eee9}
+button:focus-visible {outline:3px solid #dd8459; outline-offset:2px}
+button:disabled {opacity:.5; cursor:default}
+.refresh {display:grid; place-items:center; border:0; width:32px; min-height:32px; padding:6px; background:none; color:#676660}
+.primary {background:#2c2b28; color:white; border-color:#2c2b28}
+.primary:hover:enabled {background:#45443f}
+#status {--accent:#6b6a65; color:var(--accent); background:#eeedea; padding:13px 15px; border-radius:12px}
+#status[data-tone="live"] {--accent:#17734d; background:#e6f5ee}
+#status[data-tone="warn"] {--accent:#925117; background:#fff1df}
+#status[data-tone="bad"] {--accent:#a13e36; background:#fae9e5}
+.dot {display:inline-block; width:8px; height:8px; border-radius:100%; background:var(--accent)}
+#detail,#confirm p {margin-top:5px; font-size:12px}
+.list {margin:11px 0 7px}
+.list div {padding:8px 1px; justify-content:space-between}
+.list div+div {border-top:1px solid #eceae6}
+.list strong {font-weight:600}
+.list span {color:#66645e; font-variant-numeric:tabular-nums}
+.list span[data-seen="yes"] {color:#17734d}
+.hint,footer {color:#706e67; font-size:12px}
+#buttons {display:grid; gap:8px; margin-top:14px}
+#confirm {margin-top:12px; padding:13px; background:#fff1df; border-radius:11px}
+.choice {margin-top:10px}
+#feedback {margin-top:10px; font-size:12px}
+footer {margin-top:14px; padding-top:12px; border-top:1px solid #e7e4df}

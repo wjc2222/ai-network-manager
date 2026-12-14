@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 网络管理</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/48.png" width="32" height="32" alt="">
+    <h1>AI 网络管理</h1>
+    <button class="refresh" id="refresh" aria-label="刷新线路状态" title="刷新线路状态">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 5v6h-6M4 19v-6h6M19.5 10A8 8 0 0 0 5 7M4.5 14A8 8 0 0 0 19 17"/>
+      </svg>
+    </button>
+  </header>
+  <main>
+    <section id="status" data-tone="quiet" aria-live="polite">
+      <h2><span class="dot"></span><span id="headline">正在读取设置</span></h2>
+      <p id="detail">正在核对浏览器代理和本机网关。</p>
+    </section>
+    <div class="list">
+      <div><strong>断线保护</strong><span id="standby">—</span></div>
+      <div><strong>Claude</strong><span id="claude">—</span></div>
+      <div><strong>Gemini</strong><span id="gemini">—</span></div>
+      <div><strong>相关标签页</strong><span id="matched">—</span></div>
+    </div>
+    <p class="hint" id="hint">仅作用于当前浏览器配置的普通窗口。</p>
+    <div id="buttons">
+      <button id="toggle" class="primary" disabled>启用代理规则</button>
+      <button id="reload" disabled>重新加载相关标签</button>
+    </div>
+    <div id="confirm" hidden>
+      <h3 id="question">确认重新加载？</h3>
+      <p>请先保存输入，重新加载可能丢失未提交的内容。只处理仍在目标站点的已选标签。</p>
+      <div class="choice">
+        <button id="cancel">取消</button>
+        <button id="accept" class="primary">确认重新加载</button>
+      </div>
+    </div>
+    <p role="status" id="feedback" hidden></p>
+  </main>
+  <footer>仅限普通窗口的 Claude、Gemini 和指定服务。重启后先核对保护状态，其他网站沿用原线路。</footer>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

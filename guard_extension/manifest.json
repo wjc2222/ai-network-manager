@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "AI 网络管理 · 断线保护",
+  "description": "独立保留 Claude 和 Gemini 的强制代理规则。仅接受配套管理扩展的启用与停用指令。",
+  "version": "0.6.0",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxQy32FZ6VTR4dHIJhXex4dig1qkRwTTH/aj+ZoT/KIGdrywsRqLtL9bptdWo4eg+UKmju/LGKuLLIeEeEvwVGDGmWfSBYc7fIGaJYQbMI5gy7PpjMn8ZoJD7Nr3J8hjUw1/G2huBTtHQ8BIt102MfiEkDt2W8oZ40BdPnVY652JB3mvpFXJtYcVSJvbaOvn4BvT5ElKzKUL2s7YQ0tC1+1IE93Uos9gQLd1x3s8eodiC2872d5OgdmBaDf3fT9jIHmGiNuU0HtNApIEJiHPWcBAwSFhedJ4fgyTezzvIEO1a5e7ovV6jTl1mdyX8w3KVOYV5xy/4p+Cp1fiWQFC2wwIDAQAB",
+  "permissions": ["proxy", "storage"],
+  "incognito": "not_allowed",
+  "background": {"service_worker": "worker.js", "type": "module"},
+  "externally_connectable": {"ids": ["eojokpjgmhccjlhkpehnmignncoaidle"]}
+}
