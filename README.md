@@ -2,7 +2,7 @@
 
 **给每个 AI 账号分配独立的工作区和网络线路，启动前先核对实际出口。**
 
-Windows 11 x64 · Python 3.11 · PySide6 · 0.17.0 · [MIT](LICENSE) · [English](README.en.md)
+开源版 0.1.0 · Windows 应用 0.17.0 · Python 3.11 · PySide6 · [MIT](LICENSE) · [English](README.en.md)
 
 [快速开始](#快速开始) · [使用指南](docs/guide.md) · [隐私与联网范围](docs/privacy.md) · [参与开发](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
 

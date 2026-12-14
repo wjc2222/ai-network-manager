@@ -1,6 +1,6 @@
 # AI Network Manager
 
-[简体中文](README.md) · Windows 11 x64 · Python 3.11 · PySide6 · 0.17.0 · [MIT](LICENSE)
+[简体中文](README.md) · Source release 0.1.0 · Windows app 0.17.0 · Python 3.11 · PySide6 · [MIT](LICENSE)
 
 Keep separate profiles and routes for Claude, Gemini, ChatGPT and Google Antigravity. Pick an account, check its public IPv4 address, then launch the appropriate client. The interface is in Simplified Chinese.
 

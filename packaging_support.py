@@ -135,7 +135,7 @@ def finish(dest: Path):
     # Keep bundled licenses usable offline. Source-only links open file history for archived revisions.
     notices = (source.parent / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     notices = notices.replace("](windows_build/licenses/", "](licenses/")
-    repository = f"https://github.com/wjc2222/ai-network-manager/commits/main"
+    repository = "https://github.com/wjc2222/ai-network-manager/commits/main"
     for relative in ("windows_build/requirements.lock", "packaging_support.py", "docs/privacy.md"):
         notices = notices.replace(f"]({relative})", f"]({repository}/{relative})")
     (dest / "THIRD_PARTY_NOTICES.md").write_text(notices, encoding="utf-8")
