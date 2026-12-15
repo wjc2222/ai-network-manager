@@ -69,6 +69,8 @@ class Review(QDialog):
             QPushButton#reviewSave {background:#475a99; border:1px solid #41558e; color:#fff;
                 border-radius:9px; font-weight:600;}
             QPushButton#reviewSave:hover {background:#384978;}
+            QPushButton#reviewSave:focus {border-color:#233872;}
+            QPushButton#reviewSave:pressed {background:#293867;}
             QPushButton#reviewSave:disabled {background:#e3e6ee; color:#788296; border:1px solid #d8dce7;}
         """)
         def item(text,name,wrap=False):

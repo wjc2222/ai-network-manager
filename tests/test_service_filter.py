@@ -99,10 +99,14 @@ class ServiceFilter(unittest.TestCase):
         page.routes.setCurrentIndex(page.routes.findData("chain"))
         new = deepcopy(self.w.state["accounts"][1])
         new.update(id="5" * 32, name="新增账号")
-        with patch("claude_net.window.AccountForm") as form, patch.object(self.w, "usable_profile", return_value=True):
+        with patch("claude_net.window.SetupWizard") as form, patch.object(self.w, "usable_profile", return_value=True):
             form.return_value.exec.return_value = QDialog.Accepted
+            form.return_value.launch_after = False
+            form.return_value.imported_subscriptions = []
             form.return_value.result_data = new
             self.w.account_form()
+            self.assertEqual(self.w.navindex, 0)
+            self.w.goto(7)
         settle()
         self.assert_cards(0, 1, 2, 3, 4)
         self.assertEqual(self.w.state["selected"], new["id"])

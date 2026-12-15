@@ -139,9 +139,19 @@ def validate_owners(state):
             if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{32}", key) or key in ids:
                 raise ValueError("账号或订阅标识无效或重复，已阻止使用混淆的资料。")
             ids.add(key)
+    favorites = state.get("favorite_nodes", [])
+    if not isinstance(favorites, list) or any(
+            not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value)
+            for value in favorites):
+        raise ValueError("节点收藏记录无效。")
     if "pending_front" in state:
         _validate_pending_front(state, state["pending_front"])
     for a in accounts:
+        note = a.get("note", "")
+        if not isinstance(note, str) or len(note) > 120 or any(ord(ch) < 32 for ch in note):
+            raise ValueError("备注限 120 个可显示字符。")
+        if a.get("avatar", "blue") not in ("blue", "jade", "violet", "amber"):
+            raise ValueError("请选择有效的头像颜色。")
         validate_times(a.get("service_times",{}))
         saved=a.get("service_targets",{})
         if not isinstance(saved,dict) or any(not isinstance(v,str) or v not in TARGETS or TARGETS[v].service!=k for k,v in saved.items()):
@@ -238,7 +248,7 @@ def make_account(name,sub,kind,server,port,user,pwd,expected, fixed="", existing
         except ValueError:raise ValueError("请填写有效的固定公网 IPv4 出口。") from None
     previous=existing or {}
     remember=bool(sub) and previous.get("sub")==sub and route_of(previous)==route
-    prefs={k:existing[k] for k in ("target","interval","web_browser","service_times","service_targets") if existing and k in existing}
+    prefs={k:existing[k] for k in ("target","interval","web_browser","service_times","service_targets","avatar","note") if existing and k in existing}
     account = {**prefs,"route":route,"id":existing["id"] if existing else uid(), "name":name,"sub":sub,"front":fixed,
             "residential":node,"expected":str(ip),"blocked":list((existing or {}).get("blocked",[])),
             "last":previous.get("last","") if remember else ""}
@@ -310,19 +320,5 @@ def replace_subscription(state,sub_id,nodes):
 
 
 def verge_profiles():
-    # Only enumerate profile references; never print metadata, URL or node secrets.
-    import yaml
-    base=Path(os.environ.get("APPDATA",""))/"io.github.clash-verge-rev.clash-verge-rev"
-    index=base/"profiles.yaml"
-    if not index.is_file() or index.stat().st_size>1_000_000: return []
-    out=[]
-    for it in (yaml.safe_load(index.read_bytes()) or {}).get("items",[]):
-        if it.get("type") not in ("remote","local"): continue
-        name=str(it.get("file",""))
-        if not re.fullmatch(r"[\w.-]+\.ya?ml",name,re.I): continue
-        path=(base/"profiles"/name).resolve()
-        if path.parent!=(base/"profiles").resolve() or not path.is_file(): continue
-        label=str(it.get("name") or "Clash 订阅")
-        if "://" in label or "/" in label or "@" in label: label="Clash 订阅"
-        out.append((label[:70],str(path)))
-    return out
+    from .verge_catalog import profile_choices
+    return profile_choices()

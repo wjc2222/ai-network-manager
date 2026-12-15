@@ -21,7 +21,7 @@ TARGETS = {
     "antigravity": Target("Google", "反重力桌面端", "Antigravity", "Antigravity", "antigravity", "antigravity"),
     "gpt_web": Target("OpenAI", "网页版 · Edge", "ChatGPT · Edge", "ChatGPT 网页版", "gpt_web", "gpt-edge"),
     "gpt_chrome": Target("OpenAI", "网页版 · Chrome", "ChatGPT · Chrome", "ChatGPT 网页版", "gpt_chrome", "gpt-chrome"),
-    "gpt_app": Target("OpenAI", "独立网页窗口", "ChatGPT 独立网页窗口", "ChatGPT 独立网页窗口", "gpt_app", "gpt-app"),
+    "gpt_app": Target("OpenAI", "Edge 应用模式", "ChatGPT · Edge 应用模式", "ChatGPT 独立网页窗口", "gpt_app", "gpt-app"),
 }
 GEMINI_URL = "https://gemini.google.com/app"
 CHATGPT_URL = "https://chatgpt.com/"

@@ -1,5 +1,5 @@
 """Local expiry reminders. The only remote data is an optional existing import header."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from hashlib import sha256
 import re
@@ -51,16 +51,24 @@ def validate_reminders(state):
         origin = sub.get("expiry_source", "manual")
         if origin == "header" and sub.get("source") == "url" and _valid_instant(raw):
             continue
+        if origin == "node" and sub.get("source") in ("file", "url") and _valid_date(raw):
+            continue
+        if (origin == "verge" and sub.get("source") == "file" and sub.get("verge_uid")
+                and (_valid_date(raw) or _valid_instant(raw))):
+            continue
         if origin != "manual" or not (_valid_date(raw) or _valid_instant(raw)):
             raise ValueError("订阅到期时间无效。")
 
 
 def apply_subscription_expiry(sub, metadata):
     """Keep an existing manual override or the last known date on missing headers."""
-    if sub.get("source") != "url" or not _valid_instant(metadata.get("expiry")):
+    if "expiry" in sub and sub.get("expiry_source", "manual") == "manual":
         return
-    if "expiry" not in sub or sub.get("expiry_source") == "header":
+    if sub.get("source") == "url" and _valid_instant(metadata.get("expiry")):
         sub.update(expiry=metadata["expiry"], expiry_source="header")
+    elif (sub.get("source") in ("file", "url") and _valid_date(metadata.get("node_expiry"))
+          and ("expiry" not in sub or sub.get("expiry_source") == "node")):
+        sub.update(expiry=metadata["node_expiry"], expiry_source="node")
 
 
 @dataclass(frozen=True)
@@ -234,7 +242,7 @@ class SubscriptionDateDialog(QDialog):
     def __init__(self, window, sub):
         super().__init__(window)
         shell = DialogShell(self, "订阅到期时间", "clock", width=480)
-        shell.add_owner(sub["name"])
+        shell.add_owner(window.display_owner(sub["id"], sub["name"], subscription=True) if getattr(window, "discreet", False) else sub["name"])
         self.enabled = QCheckBox("记录到期日期")
         self.enabled.setObjectName("recordSubscriptionExpiry")
         self.edit = _DateEdit()
@@ -250,7 +258,8 @@ class SubscriptionDateDialog(QDialog):
         if raw is not None:
             stamp, _, _ = describe_expiry(raw, datetime.now(), DEFAULT_DAYS)
             self.edit.setDate(QDate.fromString(stamp[:10], Qt.ISODate))
-            source = "订阅提供" if sub.get("expiry_source") == "header" else "手动记录"
+            source = {"header": "订阅提供", "verge": "Clash Verge", "node": "订阅节点信息"}.get(
+                sub.get("expiry_source"), "手动记录")
             shell.fields.addWidget(label(f"{source}  ·  {stamp}", "value"))
         else:
             self.edit.setDate(QDate.currentDate())
@@ -264,7 +273,7 @@ class SubscriptionDateDialog(QDialog):
         else:
             shell.fields.addLayout(row(self.enabled, None, self.edit))
         hint = "按本地日期记录。取消勾选并保存即可清空。"
-        if sub["source"] == "url":
+        if sub["source"] == "url" or sub.get("verge_uid") or sub.get("expiry_source") == "node":
             hint += "手填日期优先，清空后下次刷新可重新读取订阅提供的时间。"
         note = label(hint, "sub")
         note.setWordWrap(True)
@@ -348,6 +357,8 @@ class _ExpiryRow(_Action):
     def __init__(self, window, item, compact):
         super().__init__()
         self.manager = window.reminders
+        if getattr(window, "discreet", False):
+            item = replace(item, name=window.display_owner(item.owner, item.name, subscription=not item.product))
         self.item = item
         self.setObjectName("expiryRow")
         self.setCursor(Qt.PointingHandCursor)
@@ -458,7 +469,7 @@ class ReminderCenter(QDialog):
             widget.deleteLater()
         if not records:
             self.rows.addWidget(form_section("暂无到期记录"))
-            note = label("可在账号卡片中填写会员有效期，或在 Clash 配置中设置订阅到期日期。")
+            note = label("可在账号卡片中填写会员有效期，或在「网络配置 → Clash 订阅」中设置订阅到期日期。")
             note.setWordWrap(True)
             self.rows.addWidget(note)
         for title, stages in (("已到期", ("expired",)), ("即将到期", ("today", "soon")), ("其他记录", ("later",))):

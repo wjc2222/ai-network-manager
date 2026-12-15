@@ -1,9 +1,9 @@
 """User-entered service dates. Never read a browser profile or infer a billing cycle."""
 from datetime import date, datetime, timezone
 from PySide6.QtCore import QDateTime, Qt, QTimer
-from PySide6.QtWidgets import QCheckBox, QDateTimeEdit, QDialog, QHBoxLayout, QWidget, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QWidget, QVBoxLayout
 
-from .theme import label, button, row, card, divider, icon_label
+from .theme import CalendarDateTimeEdit, label, button, row, card, divider, icon_label
 from .dialog_shell import DialogShell
 
 PRODUCTS = {"claude":"Claude", "gemini":"Gemini", "gpt":"ChatGPT", "antigravity":"反重力"}
@@ -84,7 +84,7 @@ def edit_card_times(window, owner, product):
     if account is None:
         return False
     original = dict(account.get("service_times", {}).get(product, {}))
-    dialog = TimesDialog(window, product, original, account_name=account["name"])
+    dialog = TimesDialog(window, product, original, account_name=window.display_owner(account["id"], account["name"]) if getattr(window, "discreet", False) else account["name"])
 
     def apply(state):
         if _switching(window) or state["selected"] != selected:
@@ -121,7 +121,7 @@ class TimesDialog(QDialog):
         self.checks={};self.edits={}
         for key,title in (("reset","用量下次重置"),("expiry","会员有效至")):
             ck=QCheckBox(title);ck.setObjectName("enabled_"+key)
-            e=QDateTimeEdit();e.setObjectName("time_"+key);e.setCalendarPopup(True);e.setMinimumWidth(192)
+            e=CalendarDateTimeEdit();e.setObjectName("time_"+key);e.setMinimumWidth(192)
             e.setDateTimeRange(QDateTime.fromString("2000-01-01T00:00",Qt.ISODate),QDateTime.fromString("2099-12-31T23:59",Qt.ISODate))
             raw=record.get(key)
             dt=(QDateTime.fromSecsSinceEpoch(raw).toLocalTime() if type(raw) is int else

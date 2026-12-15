@@ -85,8 +85,10 @@ class UI(unittest.TestCase):
                 for ix in range(len(w.pages)):
                     w.goto(ix);self.app.processEvents()
                     self.assertFalse(w.scroll.horizontalScrollBar().maximum()>0)
+                w.goto(9)
                 self.assertTrue(any(x.text()=="本机组件" for x in w.scroll.widget().findChildren(QLabel)))
-                w.goto(0);self.assertTrue(any(x.text()=="验证并打开 Claude" for x in w.findChildren(QPushButton)))
+                w.goto(0)
+                self.assertTrue(w.scroll.widget().findChild(QPushButton,"launch_desktop").accessibleName().startswith("验证并打开 Claude"))
                 self.assertEqual(read_state(store)["selected"],a["id"]);self.assertNotIn(b"example.org",store.path.read_bytes())
             finally:w.close()
 

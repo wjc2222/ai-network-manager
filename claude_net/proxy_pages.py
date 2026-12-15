@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from .catalog_rows import masked_names, node_positions
 from pathlib import Path
 import threading
 import time
 
 import psutil
 import yaml
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QAbstractItemView, QDialog, QFileDialog, QHeaderView,
-                               QLineEdit, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout)
+                               QLineEdit, QPlainTextEdit, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from . import engine, store
 from .dialogs import safe_alias
@@ -295,21 +296,87 @@ class ProxyPages:
             finished.set()
             raise
 
-    def proxies(self):
+    def measure_batch(self, scope, sid, fingerprints):
+        """Confirm and test only the current account's bound nodes, one core at a time."""
+        if not self._can_edit_route() or self.proxy_testing or scope != selection_scope(self.state):
+            return
+        a = self.selected()
+        if not a or a["sub"] != sid or a.get("route") == "residential":
+            return
+        requested = set(fingerprints)
+        sub = by_id(self.state["subscriptions"], sid)
+        if not requested or not sub:
+            return
+        nodes = {fingerprint(n): n for n in unique_nodes(sub["nodes"])}
+        if not requested.issubset(nodes):
+            self.warn("节点已变更，请重新选择。")
+            return
+        routes = deepcopy([(fp, n) for fp, n in nodes.items() if fp in requested])
+        account = deepcopy(a)
+        role = "节点" if account.get("route") == "subscription" else "前置与家宽的组合"
+        if not self.ask(f"依次测试筛选结果中的 {len(routes)} 条独立线路（{role}）？"
+                        "每条线路会访问两个 HTTPS 出口探测点，记录合计耗时。测试不会更改节点选择。"):
+            return
+        current = by_id(self.state["subscriptions"], sid)
+        if (not self._can_edit_route() or scope != selection_scope(self.state) or not current
+                or not requested.issubset(map(fingerprint, current["nodes"]))):
+            return
+        cancel, finished = threading.Event(), threading.Event()
+        progress = {"total": len(routes), "count": 0}
+        self._proxy_job = (progress, cancel, finished)
+
+        def job():
+            results = {}
+            try:
+                for fp, node in routes:
+                    if cancel.is_set():
+                        break
+                    try:
+                        validate_fixed_route(account, node)
+                    except ValueError:
+                        result = ("验证失败", None)
+                    else:
+                        result = measure_route(account, node, cancel)
+                    if cancel.is_set():
+                        break
+                    results[scope[0], fp] = result
+                    progress["count"] = len(results)
+                return results
+            finally:
+                finished.set()
+
+        def done(results):
+            if scope != selection_scope(self.state):
+                return
+            if not hasattr(self, "_proxy_times"):
+                self._proxy_times = {}
+            self._proxy_times.update(results)
+            passed = sum(ms is not None for status, ms in results.values())
+            status = "已取消" if cancel.is_set() else "完成"
+            self.log(f"批量测速{status}，已测 {len(results)} 条，双点一致 {passed} 条。")
+
+        try:
+            self.task(job, done)
+        except Exception:
+            finished.set()
+            raise
+
+    def proxies(self, *, embedded=False):
         a = self.selected()
         if not a:
             self.heading("代理")
             self.textcard("先添加一个账号", "可使用订阅节点、家宽代理，或通过订阅节点连接家宽。",
                           button("添加账号", "primary", self.account_form, "add"))
             return
-        editable = not self.session.active and not self.busy and not self.proxy_testing
+        editable = self._can_edit_route() if embedded else not self.session.active and not self.busy and not self.proxy_testing
         kind = a.get("route", "chain")
         subscription_only = kind == "subscription"
         role = "节点" if subscription_only else "前置"
-        edit = button({"residential": "编辑家宽", "subscription": "更换订阅"}.get(kind, "更换家宽或订阅"),
-                      fn=lambda: self.account_form(existing=a))
-        edit.setEnabled(editable)
-        self.heading("代理", edit)
+        if not embedded:
+            edit = button({"residential": "编辑家宽", "subscription": "更换订阅"}.get(kind, "更换家宽或订阅"),
+                          fn=lambda: self.account_form(existing=a))
+            edit.setEnabled(editable)
+            self.heading("代理", edit)
         if kind == "residential":
             w, v = card(11)
             v.addLayout(row(label(safe_alias(a["name"], "当前账号")[:22], "section"),
@@ -325,37 +392,40 @@ class ProxyPages:
         if not sub or not sub["nodes"]:
             self.textcard(f"缺少可用{role}", "请编辑账号并重新绑定可用订阅。")
             return
-        private = self.state.get("privacy", True)
+        private = masked_names(self)
         owner, sid = a["id"], a["sub"]
         scope = _context(a)
         nodes = unique_nodes(sub["nodes"])
         if a.get("front_alias"):
             nodes = [candidates(a, sub)[0] if fingerprint(n) == a.get("front") else n for n in nodes]
-        options = [(fingerprint(n), f"节点 {i:02d}" if private else node_label(n["name"]), protocol(n))
-                   for i, n in enumerate(nodes, 1)]
+        positions = node_positions(sub)
+        options = [(fingerprint(n), f"节点 {positions[n['name']]:02d}" if private else node_label(n["name"]), protocol(n))
+                   for n in nodes]
         context = (scope, private)
         if getattr(self, "_proxy_view_scope", None) != context:
             self._proxy_view_scope = context
             self._proxy_view = {"query": "", "type": "", "fp": a.get("front") or a.get("last", "")}
         view = self._proxy_view
         active = a.get("last", "") if self.mode == "up" else ""
-        w, v = card(7)
-        mode = f"固定{role}" if a.get("front") else f"自动选择{role}"
-        glyph = icon_label("route", "#596ab1", 19)
-        glyph.setFixedSize(34, 34)
-        glyph.setAlignment(Qt.AlignCenter)
-        glyph.setStyleSheet("background:#eef1fd;border-radius:10px;")
-        v.addLayout(row(glyph, label(safe_alias(a["name"], "当前账号")[:22], "section"), None, label(mode, "flag")))
-        if subscription_only:
-            exit_label = "预期出口  " + self.ip_text(a["expected"]) if a["expected"] else "双点核对出口"
-            route = label("仅订阅  ·  " + exit_label, "sub")
-        else:
-            route = label(f'{protocol(a["residential"])} 家宽  ·  {self.ip_text(a["expected"])}', "sub")
-        subtitle = "已绑定订阅" if private else safe_alias(sub["name"], "当前订阅")[:18]
-        v.addLayout(row(route, None, label(f"{subtitle}  ·  {len(nodes)} 个节点", "sub")))
-        self.layout.addWidget(w)
+        if not embedded:
+            w, v = card(7)
+            mode = f"固定{role}" if a.get("front") else f"自动选择{role}"
+            glyph = icon_label("route", "#596ab1", 19)
+            glyph.setFixedSize(34, 34)
+            glyph.setAlignment(Qt.AlignCenter)
+            glyph.setStyleSheet("background:#eef1fd;border-radius:10px;")
+            v.addLayout(row(glyph, label(safe_alias(a["name"], "当前账号")[:22], "section"), None, label(mode, "flag")))
+            if subscription_only:
+                exit_label = "预期出口  " + self.ip_text(a["expected"]) if a["expected"] else "双点核对出口"
+                route = label("仅订阅  ·  " + exit_label, "sub")
+            else:
+                route = label(f'{protocol(a["residential"])} 家宽  ·  {self.ip_text(a["expected"])}', "sub")
+            subtitle = "已绑定订阅" if private else safe_alias(sub["name"], "当前订阅")[:18]
+            v.addLayout(row(route, None, label(f"{subtitle}  ·  {len(nodes)} 个节点", "sub")))
+            self.layout.addWidget(w)
 
-        w, v = card(11)
+        w, v = card(9)
+        v.setContentsMargins(18, 12, 18, 12)
         query = search_box()
         query.setObjectName("proxySearch")
         query.setClearButtonEnabled(True)
@@ -369,7 +439,15 @@ class ProxyPages:
         for typ in sorted({r[2] for r in options}):
             filt.addItem(typ, typ)
         filt.setCurrentIndex(max(0, filt.findData(view["type"])))
-        v.addWidget(label("订阅节点" if subscription_only else "前置节点", "section"))
+        heading = label("订阅节点" if subscription_only else "前置节点", "section")
+        if embedded:
+            mode = "已固定" if a.get("front") else "自动选择"
+            index = self.state["subscriptions"].index(sub) + 1
+            name = f"订阅 {index:02d}" if private else safe_alias(sub["name"], "当前订阅")[:10]
+            v.addLayout(row(heading, label(f"{name}  ·  {len(nodes)} 条  ·  {mode}", "sub"), None,
+                            button("查看订阅", "quiet", lambda: self.goto(6), "forward")))
+        else:
+            v.addWidget(heading)
         tools = row(query, filt)
         tools.setStretch(0, 1)
         v.addLayout(tools)
@@ -399,8 +477,9 @@ class ProxyPages:
         for col, width in ((1, 92), (2, 94), (3, 132)):
             head.setSectionResizeMode(col, QHeaderView.Fixed)
             table.setColumnWidth(col, width)
-        table.setFixedHeight(max(118, min(max(220, self.height() - 410), 360, 41 + 36 * len(options))))
-        v.addWidget(table)
+        table.setMinimumHeight(118)
+        table.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        v.addWidget(table, 1)
         notice = label("", "sub")
         notice.setWordWrap(True)
         v.addWidget(notice)
@@ -412,7 +491,7 @@ class ProxyPages:
         if self.proxy_testing:
             test = button("取消测试", fn=self.cancel_proxy_test)
         v.addWidget(divider());v.addLayout(row(auto, None, test, pin))
-        self.layout.addWidget(w)
+        self.layout.addWidget(w, 1)
         visible = []
 
         def select():
@@ -436,6 +515,9 @@ class ProxyPages:
                 text = "耗时为依次访问两个 HTTPS 探测点的总时间。"
             notice.setText(text)
 
+        def fit_table():
+            w.setMaximumHeight(w.minimumSizeHint().height() - table.minimumHeight() + table.maximumHeight())
+
         def populate(*_):
             view.update(query=query.text(), type=filt.currentData())
             target = view["query"].strip().casefold()
@@ -444,6 +526,7 @@ class ProxyPages:
             table.blockSignals(True)
             table.clearContents()
             table.setRowCount(len(visible))
+            table.setMaximumHeight(max(118, 41 + 36 * len(visible)))
             chosen = 0
             for i, (fp, name, typ) in enumerate(visible):
                 if fp == view["fp"]:
@@ -461,11 +544,14 @@ class ProxyPages:
                 table.selectRow(chosen)
             table.blockSignals(False)
             select()
+            fit_table()
 
         query.textChanged.connect(populate)
         filt.currentIndexChanged.connect(populate)
         table.itemSelectionChanged.connect(select)
         populate()
+        # Final control sizes are available once the page inherits the window theme.
+        QTimer.singleShot(0, w, fit_table)
 
     def _show_config(self):
         a = self.selected()
@@ -512,6 +598,9 @@ class ProxyPages:
 
     def clash_config(self):
         self.subscriptions()
+        self.core_status()
+
+    def core_status(self):
         if not hasattr(self, "_clash_snapshot"):
             self._clash_snapshot = clash_status()
 

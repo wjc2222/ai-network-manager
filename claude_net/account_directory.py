@@ -1,10 +1,11 @@
 """Searchable account directory and responsive card grid."""
+from collections import Counter
+
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget, QPushButton
 
 from .account_labels import TagStrip, matches_tag
-from .reminders import ReminderButton
 from .account_tile import AccountTile
 from .entitlements import PRODUCTS, product_for
 from .model import ROUTE_LABELS
@@ -12,17 +13,18 @@ from .theme import Choice, button, icon_label, label, search_box
 
 
 _STYLE = """
-QLabel#directoryTitle {color:#192236; font-size:24px; font-weight:700;}
-QLabel#directoryCount {color:#637087; background:#e7ebf2; border-radius:8px; padding:2px 9px; font-size:13px; font-weight:600;}
-QPushButton#directoryAdd {background:#495cbb;
-    border:1px solid #495cbb; color:white; border-radius:9px; padding:1px 15px; font-weight:600;}
-QPushButton#directoryAdd:hover {background:#3d50a4;}
+QLabel#directoryTitle {color:#192238; font-size:24px; font-weight:700;}
+QLabel#directoryCount {color:#4956be; background:#e7eaff; border-radius:10px; padding:2px 8px; font-size:14px; font-weight:600;}
+QPushButton#directoryAdd {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #5967df,stop:1 #454fc5);
+    border:1px solid #3d49bc; color:white; border-radius:10px; padding:1px 14px; font-size:14px; font-weight:600;}
+QPushButton#directoryAdd:hover {background:#3846bf;}
 QPushButton#directoryAdd:focus {border-color:#203c96;}
 QPushButton#directoryAdd:pressed {background:#283fac;}
+QPushButton#directoryAdd:disabled {background:#f1f3f8; color:#818da3; border-color:#dce2ed;}
 QFrame#directoryEmpty {background:#fff; border:1px solid #e0e5ed; border-radius:14px;}
 QFrame#directoryTools {background:transparent; border:0;}
 QLineEdit#accountSearch, QComboBox#accountServiceFilter, QComboBox#accountRouteFilter {background:#fff;
-    border:1px solid #dce1e9; color:#39455a; border-radius:9px; padding:3px 10px; min-height:28px; font-size:13px;}
+    border:1px solid #dce1e9; color:#39455a; border-radius:10px; padding:3px 10px; min-height:28px; font-size:14px;}
 QComboBox#accountServiceFilter:hover,QComboBox#accountRouteFilter:hover,QLineEdit#accountSearch:hover {
     border-color:#bdc9e6; background:#f8faff;}
 QLineEdit#accountSearch:focus, QComboBox#accountServiceFilter:focus, QComboBox#accountRouteFilter:focus {
@@ -32,14 +34,16 @@ QLineEdit#accountSearch:focus, QComboBox#accountServiceFilter:focus, QComboBox#a
 
 
 class AccountGrid(QWidget):
+    COLUMN_WIDTH = 379
+
     def __init__(self, tiles, parent=None):
         super().__init__(parent)
         self.setObjectName("accountGrid")
         self.tiles = tiles
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(8, 6, 8, 12)
-        self.grid.setHorizontalSpacing(18)
-        self.grid.setVerticalSpacing(20)
+        self.grid.setHorizontalSpacing(16)
+        self.grid.setVerticalSpacing(16)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
         self.columns = 0
         self.visible_tiles = []
@@ -50,7 +54,7 @@ class AccountGrid(QWidget):
         query = query.strip().casefold()
         self.visible_tiles = [
             tile for tile in self.tiles
-            if query in tile.account["name"].casefold()
+            if (query in tile.display_name.casefold() or query in tile.note.casefold())
             and matches_tag(tile.account, tag)
             and (not route or tile.account.get("route", "chain") == route)
             and (not service or product_for(tile.account.get("target", default_target)) == service)
@@ -58,23 +62,34 @@ class AccountGrid(QWidget):
         self.reflow()
         return len(self.visible_tiles)
 
+    def _columns(self):
+        count = max(1, len(self.visible_tiles))
+        margins = self.grid.contentsMargins()
+        space = self.width() - margins.left() - margins.right()
+        gap = self.grid.horizontalSpacing()
+        capacity = max(1, (space + gap) // (self.COLUMN_WIDTH + gap))
+        # Use the fewest columns that still fit the same number of rows (e.g. 2+2, not 3+1).
+        rows = (count + capacity - 1) // capacity
+        return (count + rows - 1) // rows
+
     def reflow(self):
-        self.columns = 2 if self.width() >= 790 else 1
+        self.columns = self._columns()
         while self.grid.count():
             self.grid.takeAt(0)
         visible = set(self.visible_tiles)
         for tile in self.tiles:
             tile.setVisible(tile in visible)
-        self.grid.setColumnStretch(0, 1)
-        self.grid.setColumnStretch(1, int(self.columns == 2))
+        for column in range(max(self.columns, self.grid.columnCount())):
+            self.grid.setColumnStretch(column, int(column < self.columns))
         for index, tile in enumerate(self.visible_tiles):
             row, column = divmod(index, self.columns)
-            self.grid.addWidget(tile, row, column)
+            span = self.columns if not column and index == len(self.visible_tiles) - 1 else 1
+            self.grid.addWidget(tile, row, column, 1, span)
         self.updateGeometry()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        if (2 if event.size().width() >= 790 else 1) != self.columns:
+        if self._columns() != self.columns:
             self.reflow()
 
 
@@ -84,26 +99,31 @@ class AccountDirectory(QWidget):
         self.window = window
         self.setStyleSheet(_STYLE)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
-        layout = QVBoxLayout(self)
+        wrapper = QHBoxLayout(self)
+        wrapper.setContentsMargins(0, 0, 0, 0)
+        content = QWidget()
+        wrapper.addWidget(content)
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         controls = QVBoxLayout()
         controls.setContentsMargins(8, 0, 8, 0)
-        controls.setSpacing(18)
+        controls.setSpacing(15)
         header = QHBoxLayout()
-        header.setSpacing(10)
-        title = label("账号总览", "title")
+        header.setSpacing(8)
+        title = label("账号管理", "title")
         title.setObjectName("directoryTitle")
         header.addWidget(title)
         self.count_label = label()
         self.count_label.setObjectName("directoryCount")
         header.addWidget(self.count_label, 0, Qt.AlignVCenter)
         header.addStretch()
-        header.addWidget(ReminderButton(window))
         create = button("添加账号", "primary", window.account_form, "add")
         create.setObjectName("directoryAdd")
         create.setMinimumHeight(36)
         header.addWidget(create)
+        if hasattr(window, "append_tools"):
+            window.append_tools(header)
         controls.addLayout(header)
 
         tools = QFrame()
@@ -116,7 +136,7 @@ class AccountDirectory(QWidget):
         self.search = search_box()
         self.search.setObjectName("accountSearch")
         self.search.setAccessibleName("搜索账号")
-        self.search.setPlaceholderText("搜索账号名称")
+        self.search.setPlaceholderText("搜索账号名称或备注" if not getattr(window, "discreet", False) else "搜索账号编号")
         self.search.setToolTip("Ctrl+F 搜索，Esc 清除关键词")
         self.search.setMinimumHeight(36)
         self.search.setText(window.account_search)
@@ -142,7 +162,7 @@ class AccountDirectory(QWidget):
         self.routes = Choice()
         self.routes.setObjectName("accountRouteFilter")
         self.routes.setAccessibleName("筛选账号线路")
-        self.routes.setFixedWidth(150)
+        self.routes.setFixedWidth(158)
         self.routes.setMinimumHeight(36)
         self.routes.addItem("全部线路", "")
         for key in ("subscription", "residential", "chain"):
@@ -156,9 +176,13 @@ class AccountDirectory(QWidget):
         layout.addLayout(controls)
 
         accounts = window.state["accounts"]
+        # Keep the toolbar still while typing, even if the filter leaves just one card.
+        content.setMaximumWidth(max(1140, len(accounts) * 640))
+        pins = Counter(a["expected"] for a in accounts if a.get("expected"))
         self.grid = AccountGrid([
             AccountTile(window, account, window.account_products.get(account["id"]),
-                        window.account_products.__setitem__) for account in accounts
+                        window.account_products.__setitem__, index=index, shared=pins[account.get("expected")])
+            for index, account in enumerate(accounts, 1)
         ], self)
         layout.addWidget(self.grid)
 
@@ -171,6 +195,9 @@ class AccountDirectory(QWidget):
         box.addWidget(label("没有匹配的账号" if accounts else "暂无账号", "section"), 0, Qt.AlignCenter)
         if accounts:
             box.addWidget(button("清除筛选", "quiet", self.clear_filters), 0, Qt.AlignCenter)
+        else:
+            box.addWidget(label("添加账号后，可在这里管理线路、额度和会员时间。", "sub"), 0, Qt.AlignCenter)
+            box.addWidget(button("查看账号教程", "quiet", lambda: window.open_guide("account")), 0, Qt.AlignCenter)
         layout.addWidget(empty)
         self.search.textChanged.connect(self.apply_filters)
         self.services.currentIndexChanged.connect(self.apply_filters)

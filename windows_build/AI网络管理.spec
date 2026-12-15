@@ -10,7 +10,9 @@ a = Analysis(
     pathex=[str(root)],
     # Web checks run in a separate invocation of this same executable. Explicit
     # imports keep their Qt helper/resources even when imports move into slots.
-    binaries=[], datas=[], hiddenimports=[
+    binaries=[],
+    datas=[(str(root / "claude_net" / "guide_images" / "*.png"), "claude_net/guide_images")],
+    hiddenimports=[
         # win32file.GetFileInformationByHandle constructs timezone-aware timestamps.
         "win32timezone",
         "claude_net.webcheck", "PySide6.QtWebEngineCore",

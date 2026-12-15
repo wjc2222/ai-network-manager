@@ -1,27 +1,51 @@
 from PySide6.QtCore import Qt, QByteArray, QEvent, QPointF, QRectF, QSize
 from PySide6.QtGui import QColor,QPen,QIcon,QPixmap,QPainter,QPainterPath,QFontDatabase,QFont,QImage
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QComboBox,QListView,QLineEdit,QCheckBox,QLabel,QPushButton,QFrame,QVBoxLayout,QHBoxLayout
+from PySide6.QtWidgets import QComboBox,QDateTimeEdit,QListView,QLineEdit,QCheckBox,QLabel,QPushButton,QFrame,QVBoxLayout,QHBoxLayout
 import os
 from functools import lru_cache
 from pathlib import Path
 
+from .branding import brand
 
-def init_fonts(app):
+
+FONT_OPTIONS = {"modern": "现代黑体", "system": "系统默认", "yahei": "微软雅黑 UI", "noto": "Noto Sans SC", "deng": "等线"}
+
+
+def init_fonts(app, preference="modern"):
+    """Set the Qt application font. Reapply CSS to existing windows after a switch."""
     # A headless Qt backend can start without system font enumeration on Windows.
-    families = ("Noto Sans SC", "Microsoft YaHei UI", "Segoe UI Variable", "Segoe UI")
     if os.name=="nt" and not QFontDatabase.families(QFontDatabase.WritingSystem.SimplifiedChinese):
         fonts=Path(os.environ.get("WINDIR",r"C:\Windows"))/"Fonts"
-        for name in ("NotoSansSC-VF.ttf","SegUIVar.ttf","msyh.ttc","msyhbd.ttc","seguiemj.ttf"):
+        for name in ("SegUIVar.ttf","segoeui.ttf","msyh.ttc","msyhbd.ttc","NotoSansSC-VF.ttf","Deng.ttf","Dengb.ttf","seguiemj.ttf"):
             if (fonts/name).is_file():QFontDatabase.addApplicationFont(str(fonts/name))
-    available = [name for name in families if name in QFontDatabase.families()]
+    families = ["Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Noto Sans SC"]
+    if preference == "modern":
+        # Use the Windows variable face for numbers and Noto's native CJK shapes.
+        families = ["Segoe UI Variable", "Noto Sans SC", "Microsoft YaHei UI", "Segoe UI"]
+    if preference == "deng":
+        families = ["DengXian", "等线"] + families
+    if preference in ("yahei", "noto"):
+        preferred = "Microsoft YaHei UI" if preference == "yahei" else "Noto Sans SC"
+        families.remove(preferred)
+        families.insert(0, preferred)
+    installed = set(QFontDatabase.families())
+    available = [name for name in families if name in installed]
     if available:
         font = QFont(available, 10)
-        font.setHintingPreference(QFont.PreferVerticalHinting)
+        font.setHintingPreference(QFont.PreferNoHinting if preference == "modern" else QFont.PreferVerticalHinting)
+        font.setStyleStrategy(QFont.PreferAntialias)
         app.setFont(font)
+        # Deliver the new font before a just-created window polishes its children.
+        app.sendPostedEvents(None, QEvent.ApplicationFontChange)
 
 
 PATHS={
+ "book":'<path d="M12 6.3C9 4.3 5.5 4.1 2.5 5v14c3.5-1.2 6.9-.7 9.5 1 2.6-1.7 6-2.2 9.5-1V5c-3-.9-6.5-.7-9.5 1.3zM12 6.3V20"/>',
+ "users":'<circle cx="9" cy="8" r="3.55"/><path d="M2.6 19.8v-1.1a6.5 5 0 0 1 13 0v1.1M16 4.8a3.6 3.6 0 0 1 0 6.5m1.8 3.1q3.8 1 3.8 5.4"/>',
+ "next":'<path d="M4 12h16m-6-6 6 6-6 6"/>',
+ "play":'<path d="M6 5.25q0-1.69 1.67-.85l11.4 6.72q1.31.88 0 1.76L7.67 19.6Q6 20.44 6 18.75z"/>',
+ "help":'<circle cx="12" cy="12" r="9"/><path d="M9 9a3.1 3.1 0 1 1 4.25 2.85q-1.25.52-1.25 2M12 17h.02"/>',
  "tag":'<path d="M4.9 3.5h6.25c.65 0 1.28.26 1.74.72l7.04 7.05a2.37 2.37 0 0 1 0 3.35l-5.31 5.31a2.37 2.37 0 0 1-3.35 0l-7.05-7.04a2.48 2.48 0 0 1-.72-1.74V4.9a1.4 1.4 0 0 1 1.4-1.4z"/><circle cx="8.25" cy="8.25" r="1.35"/>',
  "forward":'<path d="m9.25 5.5 5.73 5.66a1.18 1.18 0 0 1 0 1.68L9.25 18.5" stroke-width="2"/>',
  "bell":'<path d="M5.6 10c0-4.08 2.55-6.7 6.4-6.7s6.4 2.62 6.4 6.7v1.15c0 1.88.66 3.02 1.68 4.43.58.82.2 1.93-.86 1.93H4.78c-1.06 0-1.44-1.11-.86-1.93 1.02-1.41 1.68-2.55 1.68-4.43zM9.52 20.1a3.08 3.08 0 0 0 4.96 0M12 2v1.2"/>',
@@ -138,17 +162,6 @@ def _render_icon(svg, size):
     return result
 
 
-def brand(size=40):
-    return from_svg("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-        <defs><linearGradient id="brand" x2="1" y2="1">
-        <stop stop-color="#6677dd"/><stop offset=".55" stop-color="#485ab1"/><stop offset="1" stop-color="#304079"/>
-        </linearGradient></defs>
-        <rect width="48" height="48" rx="13" fill="url(#brand)"/>
-        <path d="m24 9 14 8-14 8-14-8z" fill="#f8f9ff"/>
-        <path d="m10 20 12.5 7v13L10 32z" fill="#a7b9fd"/>
-        <path d="m25.5 27 12.5-7v12l-12.5 8z" fill="#d7e0ff"/></svg>""", size)
-
-
 def label(s="",kind="body"):
     w=QLabel(s);w.setProperty("kind",kind);w.setTextFormat(Qt.PlainText);return w
 
@@ -246,6 +259,17 @@ class Choice(QComboBox):
         _paint_chevron(self, 180 if self.view().isVisible() else 0)
 
 
+class CalendarDateTimeEdit(QDateTimeEdit):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCalendarPopup(True)
+        self.setStyleSheet("QDateTimeEdit::drop-down {border:0;width:26px;}")
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        _paint_chevron(self, 180 if self.calendarWidget().isVisible() else 0)
+
+
 class Toggle(QCheckBox):
     def __init__(self,description):
         super().__init__(description)
@@ -262,11 +286,13 @@ class Toggle(QCheckBox):
             if self.hasFocus():
                 p.setBrush(Qt.NoBrush)
                 p.setPen(QPen(QColor("#6176bd"),1.5));p.drawRoundedRect(QRectF(1,1,40,24),12,12)
-            p.setPen(Qt.NoPen)
             color=("#5165b9" if self.isChecked() else "#bac3d6") if self.isEnabled() else "#dbe0eb"
+            edge=("#3951af" if self.isChecked() else "#99a8c4") if self.isEnabled() else "#c9d1e2"
             shade = 118 if self.isDown() else 109 if self.underMouse() and self.isEnabled() else 100
+            p.setPen(QPen(QColor(edge).darker(shade), 1))
             p.setBrush(QColor(color).darker(shade))
-            p.drawRoundedRect(QRectF(2,2,38,22),11,11)
+            p.drawRoundedRect(QRectF(2.5,2.5,37,21),10.5,10.5)
+            p.setPen(Qt.NoPen)
             p.setBrush(QColor("white"));p.drawEllipse(QPointF(29 if self.isChecked() else 13,13),8,8)
 
 
@@ -302,75 +328,82 @@ def row(*items):
 
 
 CSS="""
-* {font-family:'Noto Sans SC','Microsoft YaHei UI','Segoe UI Variable','Segoe UI',sans-serif;font-size:14px;color:#27334a;}
-QWidget#window, QScrollArea, QWidget#page {background:#f6f7fa;}
-QFrame#side {background:#eff2f9; border:0;border-right:1px solid #dfe4ee;}
+* {font-size:14px;color:#25304a;}
+QWidget#window, QScrollArea, QWidget#page {background:#f5f7fc;}
+QWidget#page {background:qlineargradient(x1:0,y1:0,x2:0.8,y2:0.62,stop:0 #eef0fe,stop:0.56 #f5f7fc,stop:1 #f3f8fa);}
+QFrame#side {background:qlineargradient(x1:0,y1:0,x2:0.66,y2:1,stop:0 #fdfdff,stop:0.5 #f6f7ff,stop:1 #eef2fb);
+    border:0;border-right:1px solid #dfe4ef;}
 QFrame#card,QFrame#list,QFrame#inlineTools {
     background:#ffffff;
-    border:1px solid #dce4f1;border-radius:16px;}
+    border:1px solid #dfe5ef;border-radius:16px;}
 QComboBox#accountPicker {background:#fff;color:#273d67;font-weight:550;border-radius:10px;}
-QLabel#homeExitIP {color:#1e4872;font-weight:650;font-family:'Segoe UI Variable','Segoe UI','Noto Sans SC','Microsoft YaHei UI';font-size:18px;}
+QComboBox#interfaceFont {min-width:96px;}
+QLabel#homeExitIP {color:#1e4872;font-weight:650;font-size:18px;}
 QFrame#inlineHost {background:white;border:1px solid #dbe1ee;}
 QLabel {background:transparent;}
-QLabel[kind="brand"] {font-size:17px;font-weight:700;color:#202c45;}
-QLabel[kind="title"] {font-size:24px;font-weight:700;color:#192236;}
+QLabel[kind="brand"] {font-size:17px;font-weight:700;color:#212547;}
+QLabel[kind="title"] {font-size:25px;font-weight:700;color:#192442;}
 QLabel[kind="hero"] {font-size:28px;font-weight:700;color:white;}
-QLabel[kind="metric"] {font-family:'Segoe UI Variable','Segoe UI','Noto Sans SC','Microsoft YaHei UI';font-size:27px;font-weight:650;color:#1c3056;}
-QLabel[kind="section"] {font-size:16px;font-weight:650;color:#1c2e50;}
-QLabel[kind="sub"],QLabel[kind="eyebrow"],QLabel[kind="brandSub"] {font-size:13px;color:#61708a;}
-QLabel[kind="flag"] {color:#1b735f;background:#e3f3ed;border-radius:10px;padding:3px 9px;font-size:12px;font-weight:600;}
+QLabel[kind="metric"] {font-size:27px;font-weight:650;color:#1c3056;}
+QLabel[kind="section"] {font-size:16px;font-weight:650;color:#232f4d;}
+QLabel[kind="sub"],QLabel[kind="eyebrow"],QLabel[kind="brandSub"] {font-size:13px;color:#58667f;}
+QLabel[kind="flag"] {color:#126b5b;background:#def5ed;border-radius:10px;padding:3px 9px;font-size:12px;font-weight:600;}
 QLabel[kind="muted"] {font-size:13px;color:#697690;}
 QLabel[kind="value"] {font-size:15px;font-weight:600;color:#27344b;}
 
-QPushButton {min-height:32px;padding:1px 13px;background:#ffffff;border:1px solid #d5dfef;
-    border-radius:10px;font-weight:550;font-size:13px;color:#40506c;}
-QPushButton:hover {background:#f2f4fc;border-color:#b4bfdc;color:#354997;}
-QPushButton:pressed {background:#e6eaf7;}
-QPushButton:focus {border-color:#788acf;}
-QPushButton[kind="primary"] {background:#4d60b5;color:white;border-color:#4d60b5;padding:2px 15px;font-weight:600;}
-QPushButton[kind="primary"]:hover {background:#3d50a4;border-color:#3d50a4;}
-QPushButton[kind="primary"]:pressed {background:#32418c;}
-QPushButton[kind="quiet"] {background:transparent;color:#53628a;border:1px solid transparent;
-    padding:0px 6px;min-height:27px;}
-QPushButton[kind="quiet"]:hover,QPushButton[kind="quiet"]:focus {background:#edf0fa;color:#394baa;}
-QPushButton:disabled,QPushButton[kind="primary"]:disabled {background:#f1f3f7;color:#8a94a6;border-color:#e3e6ee;}
-QPushButton[kind="quiet"]:disabled {color:#939bad;background:transparent;border-color:transparent;}
+QPushButton {min-height:32px;padding:1px 13px;background:#ffffff;border:1px solid #cdd8eb;
+    border-radius:10px;font-weight:500;font-size:14px;color:#394866;}
+QPushButton:enabled:hover {background:#f2f5ff;border-color:#a6b6df;color:#354997;}
+QPushButton:enabled:checked {background:#e7ecff;border-color:#aebff4;color:#334bba;}
+QPushButton:enabled:pressed {background:#dce5fa;border-color:#97aadb;}
+QPushButton:enabled:focus {border-color:#526bc5;}
+QPushButton[kind="primary"] {background:qlineargradient(x1:0,y1:0,x2:1,y2:0.4,stop:0 #4859d6,stop:1 #6354cf);
+    color:white;border-color:#414cc0;padding:2px 14px;font-weight:600;}
+QPushButton[kind="primary"]:enabled:hover {background:#394fc5;border-color:#3046b2;color:white;}
+QPushButton[kind="primary"]:enabled:pressed {background:#32418c;border-color:#283a8c;color:white;}
+QPushButton[kind="primary"]:enabled:focus {border-color:#182e85;}
+QPushButton[kind="quiet"] {background:#fafbfe;color:#465574;border-color:#dce2ed;
+    border-radius:8px;padding:0px 8px;min-height:28px;font-size:13px;}
+QPushButton[kind="quiet"]:enabled:hover {background:#f1f1ff;border-color:#adb4eb;color:#3e42a4;}
+QPushButton[kind="quiet"]:enabled:pressed {background:#e2e6ff;border-color:#919fe5;}
+QPushButton[kind="quiet"]:enabled:focus {border-color:#5b62cd;}
 
-QFrame#side QPushButton {text-align:left;padding:3px 12px;background:transparent;border:1px solid transparent;
-    border-radius:9px;color:#414f66;font-size:14px;font-weight:500;}
+QFrame#side QPushButton {text-align:left;padding:3px 11px;background:rgba(255,255,255,165);border:1px solid #e3e7f1;
+    border-radius:12px;color:#3e4964;font-size:15px;font-weight:500;min-height:38px;}
 QFrame#side QPushButton[networkChild="true"] {padding:1px 5px 1px 26px;font-size:13px;color:#536178;}
-QFrame#side QPushButton:hover,QFrame#side QPushButton:focus:!checked {background:#e6eaf4;}
-QFrame#side QPushButton[kind="nav"]:checked {background:#dfe5fc;color:#374eab;font-weight:600;}
-QFrame#side QPushButton:enabled:focus {border-color:#8193cb;}
-QFrame#side QPushButton[kind="nav"]:checked:focus,
-QFrame#side QPushButton[kind="foldNav"]:checked:focus {border-color:#7589c6;}
-QFrame#side QPushButton[kind="nav"]:enabled:pressed,
-QFrame#side QPushButton[kind="foldNav"]:enabled:pressed {background:#cfd9f5;border-color:#9dabd5;}
+QFrame#side QPushButton:enabled:hover {background:#e8edfc;border-color:#b4c2e5;}
+QFrame#side QPushButton:enabled:checked {
+    background:qlineargradient(x1:0,y1:0,x2:1,y2:0.45,stop:0 #4854c4,stop:1 #6252ce);
+    border-color:#454abe;color:#ffffff;font-weight:600;}
+QFrame#side QPushButton:enabled:checked:hover:!pressed {background:#424db9;}
+QFrame#side QPushButton:enabled:pressed {background:#dce1fb;border-color:#9dabd5;}
+QFrame#side QPushButton:enabled:checked:pressed {background:#363f9f;border-color:#303882;}
+QFrame#side QPushButton:enabled:focus {border-color:#526bc5;}
 QScrollArea#sidebarScroll,QWidget#sidebarEntries {background:transparent;border:0;}
 QFrame#side QPushButton[serviceShortcut="true"] {min-height:30px;padding:2px 12px;}
-QFrame#side QPushButton#sidebarRecharge {padding-right:6px;}
+QFrame#side QPushButton#sidebarRecharge {padding-right:3px;font-size:14px;}
 
 QFrame#targets {background:#ffffff;border:1px solid #d9e1f1;border-radius:13px;}
-QPushButton[kind="target"] {background:transparent;border:1px solid transparent;color:#56627b;
+QPushButton[kind="target"] {background:#fbfcff;border-color:#d6e0f0;color:#56627b;
     padding:1px 6px;min-height:31px;}
 QPushButton[kind="target"]:hover {background:#f0f3fc;}
 QPushButton[kind="target"]:checked {background:#e9eeff;color:#324bc1;border-color:#ccd8ff;font-weight:650;}
 QPushButton[kind="target"]:focus {border-color:#899bd3;}
 QPushButton[kind="target"]:enabled:pressed {background:#dbe3f7;border-color:#9dadcf;}
-QPushButton[kind="launch"] {background:#fff;color:#2c395b;padding:2px 17px;border:1px solid #f8faff;
+QPushButton[kind="launch"] {background:#fff;color:#2c395b;padding:2px 17px;border:1px solid #cad6f0;
     font-weight:650;border-radius:8px;min-height:34px;}
 QPushButton[kind="launch"]:hover {background:#edf1ff;}
 QPushButton[kind="launch"]:pressed {background:#dce4fb;}
 QPushButton[kind="webAlt"] {background:rgba(235,243,255,38);color:white;border:1px solid rgba(229,240,255,105);
     padding:2px 16px;font-weight:600;min-height:34px;}
-QPushButton[kind="webAlt"]:hover {background:rgba(235,243,255,63);}
+QPushButton[kind="webAlt"]:hover {background:rgba(235,243,255,63);color:white;}
 QPushButton[kind="webAlt"]:pressed {background:#303d62;}
-QPushButton[kind="webAlt"]:disabled,QPushButton[kind="launch"]:disabled {background:#424c68;color:#bfc5d6;border:1px solid #56617c;}
+QPushButton[kind="webAlt"]:focus {border-color:white;}
 
 QLineEdit,QComboBox,QSpinBox,QPlainTextEdit,QListWidget,QDateTimeEdit {
-    border:1px solid #d9e1f1;border-radius:9px;background:#fbfcff;padding:6px 10px;
+    border:1px solid #d8deec;border-radius:10px;background:#fcfdff;padding:6px 10px;
     selection-background-color:#d6dffa;selection-color:#293d83;}
-QComboBox {min-height:22px;padding-right:6px;font-size:13px;}
+QComboBox {min-height:22px;padding-right:6px;font-size:14px;}
 QComboBox::drop-down {border:0;width:26px;subcontrol-origin:padding;subcontrol-position:center right;}
 QComboBox QAbstractItemView {background:#fff;selection-background-color:#e6ebfc;
     color:#313e58;selection-color:#344b9e;border:1px solid #d6deec;outline:none;padding:5px;}
@@ -380,7 +413,7 @@ QComboBox QAbstractItemView::item:selected {background:#e7ecfc;color:#344ba3;}
 QComboBox:hover,QLineEdit:hover,QSpinBox:hover,QDateTimeEdit:hover {border-color:#a8b3d0;}
 QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QPlainTextEdit:focus,QDateTimeEdit:focus {border-color:#6880e7;background:#fff;}
 QLineEdit:disabled,QComboBox:disabled,QSpinBox:disabled,QDateTimeEdit:disabled {background:#f1f3f7;color:#9098a6;}
-QLineEdit,QSpinBox,QDateTimeEdit {min-height:21px;font-size:13px;}
+QLineEdit,QSpinBox,QDateTimeEdit {min-height:21px;font-size:14px;}
 QTabWidget::pane {border:0;}
 QToolTip {background:#28334d;color:white;border:1px solid #28334d;border-radius:4px;padding:5px;}
 QScrollArea {border:0;}
@@ -396,8 +429,31 @@ QMenu::item {padding:8px 16px;border-radius:7px;}
 QMenu::item:selected {background:#eaf0fc;color:#354b9d;}
 QMenu::separator {height:1px;background:#e6eaf3;margin:4px;}
 QScrollBar:vertical {border:none;background:transparent;width:9px;margin:0;}
-QScrollBar::handle:vertical {background:#c8cfdf;min-height:30px;border-radius:3px;margin:1px;}
+QScrollBar::handle:vertical {background:#cdd3e4;min-height:30px;border-radius:3px;margin:1px;}
 QScrollBar::handle:vertical:hover {background:#a4b0ca;}
 QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
 QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical {background:transparent;}
+"""
+
+CSS += """
+QPushButton[kind="tool"] {background:#fff; min-height:32px; padding:0px 6px; border-color:#d5dce9;}
+QPushButton[kind="tool"]:enabled:checked:hover:!pressed {background:#d9e3ff;}
+QFrame#serviceCard {background:#fff; border:1px solid #dfe6f2;border-radius:15px;}
+QFrame#serviceCard[current="true"] {border:1px solid #a3b3fa;background:#fcfdff;}
+QPushButton[kind="serviceTitle"] {padding:0 8px; border-radius:9px; border-color:#d4deef;
+    background:#fbfcff; font-size:16px;font-weight:650;color:#192944;}
+QPushButton[kind="serviceTitle"]:enabled:checked:hover:!pressed {background:#d9e3ff;}
+QPushButton[kind="openService"] {min-height:32px; padding:0px; border-color:#c8d6f7;background:#eaf0ff;}
+QPushButton[kind="openService"][current="true"] {color:white; background:#465eda;border-color:#384fca;}
+QPushButton[kind="openService"][current="true"]:hover {background:#354bc1;color:white;}
+QPushButton[kind="openService"][current="true"]:pressed {background:#32418c;}
+QPushButton[kind="openService"][current="true"]:focus {border-color:#182e85;}
+QFrame#serviceCard QComboBox {background:#f5f7fc;border:1px solid #edf0f7;color:#374568;padding-left:8px;}
+QFrame#serviceCard QComboBox:hover, QFrame#serviceCard QComboBox:focus {border-color:#9baef2;background:#fff;}
+
+QPushButton:disabled,QPushButton[kind]:disabled,QFrame#side QPushButton:disabled,
+QPushButton[kind="openService"][current="true"]:disabled {
+    background:#f1f3f8;color:#818da3;border-color:#dce2ed;}
+QPushButton[kind="webAlt"]:disabled,QPushButton[kind="launch"]:disabled {
+    background:#424c68;color:#bfc5d6;border-color:#667392;}
 """

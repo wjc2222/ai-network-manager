@@ -6,7 +6,11 @@ import os
 import socket
 from urllib.parse import urlsplit
 
-from .checks import _owner
+
+def _owner(port, *, manager_pid=None):
+    # The direct renderer has no proxy owner and needs no route engine.
+    from .checks import _owner as check_owner
+    return check_owner(port, manager_pid=manager_pid)
 
 
 SITES = (
@@ -127,12 +131,12 @@ def _configure(port):
 
 
 def _configure_direct(guest=None):
-    from .store import _ip
     _clear_network_environment()
     exclusions=", ".join("EXCLUDE "+h for h in sorted(_DIRECT_HOSTS | {_VERIFY_HOST}))
     rules="MAP * ~NOTFOUND, "+exclusions
     dns=rules
     if guest is not None:
+        from .store import _ip
         if not _public_link(guest):
             raise ValueError("无效的外部链接")
         host = bytes(guest.toAce(guest.host())).decode("ascii")
@@ -150,7 +154,7 @@ def _configure_direct(guest=None):
         '"--host-resolver-rules='+dns+'"', *_COMMON_FLAGS))
 
 
-def _web_widgets(app, siteid, win, allowed):
+def _web_widgets(app, siteid, win, allowed, *, shop=False):
     from PySide6.QtCore import Qt, QTimer, QUrl, Signal
     from PySide6.QtWebEngineCore import (QWebEnginePage, QWebEngineProfile, QWebEngineSettings,
                                          QWebEngineUrlRequestInterceptor, QWebEngineUrlRequestInfo)
@@ -227,7 +231,10 @@ def _web_widgets(app, siteid, win, allowed):
     profile = QWebEngineProfile(app)
     if not profile.isOffTheRecord():
         raise RuntimeError("无法建立无痕环境。")
-    profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.NoCache)
+    # Only the fixed storefront and relay share a process-local memory cache.
+    # Guest and diagnostic pages retain their own no-cache profiles.
+    cache = QWebEngineProfile.HttpCacheType
+    profile.setHttpCacheType(cache.MemoryHttpCache if direct and shop else cache.NoCache)
     profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies)
     profile.setPersistentPermissionsPolicy(QWebEngineProfile.PersistentPermissionsPolicy.AskEveryTime)
     profile.setPushServiceEnabled(False)
@@ -290,10 +297,14 @@ def _build(app, port, siteid, owner, manager_pid):
         QLabel { color: #262725; font-size: 13px; }
         QLabel[kind="section"] { font-size: 17px; font-weight: 700; }
         QLabel[kind="sub"] { color: #6a6b69; font-size: 12px; }
-        QPushButton { padding: 8px 14px; border: 1px solid #dfdedb; border-radius: 7px;
+        QPushButton { padding: 8px 14px; border: 1px solid #cdd8eb; border-radius: 7px;
                       background: white; color: #282927; font-size: 13px; }
-        QPushButton:hover { background: #f5f4f1; }
-        QPushButton:checked { color: white; background: #2d2e2b; border-color: #2d2e2b; }
+        QPushButton:hover { background: #f2f5ff; border-color: #a6b6df; }
+        QPushButton:pressed { background: #dce5fa; border-color: #97aadb; }
+        QPushButton:checked { color: white; background: #2d2e2b; border-color: #161714; }
+        QPushButton:checked:hover { background: #3e4042; }
+        QPushButton:checked:pressed { background: #202122; }
+        QPushButton:focus { border-color: #526bc5; }
     """)
     base = QWidget()
     base.setObjectName("base")
@@ -482,7 +493,7 @@ def _split_commands(pending, data):
     buf=pending+data
     lines,rest=buf.rsplit(b"\n",1) if b"\n" in buf else (b"",buf)
     return [c for line in lines.split(b"\n") if (c:=line.rstrip(b"\r")) in
-            (b"refresh",b"back",b"home",b"relay",b"close")], (rest if len(rest)<=16 else b"\xff"*17)
+            (b"refresh",b"back",b"forward",b"home",b"relay",b"close")], (rest if len(rest)<=16 else b"\xff"*17)
 
 
 def _command_reader():
@@ -579,9 +590,10 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
         layout.addWidget(note)
         def allowed(url, index, main):
             return _inline_allowed(url, index, main, guest=guest.host() if guest else None)
-        profile,guard,page,view=_web_widgets(app,siteid,win,allowed)
+        shop = direct and guest is None
+        profile,guard,page,view=_web_widgets(app,siteid,win,allowed,shop=shop)
         layout.addWidget(view)
-        if direct and guest is None:
+        if shop:
             from .inline_panel import LinkedSite
             links = LinkedSite(layout,view)
             page.linkRequested.connect(links.offer)
@@ -593,6 +605,13 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
                 return
             note.setText(text)
             layout.setCurrentWidget(note)
+        def reveal(progress):
+            # A hidden view cannot paint until every slow subresource finishes.
+            # Keep the notice during connection setup and leave failures to complete().
+            if (50 <= progress < 100 and layout.currentWidget() is note
+                    and links.link is None and not page.rejected
+                    and allowed(page.url(),siteid,True)):
+                layout.setCurrentWidget(view)
         def complete(ok):
             # Qt also reports a failed load for a navigation we declined.
             # Don't cover a working document or an active link confirmation.
@@ -629,19 +648,23 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
                         continue
                     if cmd==b"relay" and links:
                         view.setUrl(QUrl(_RELAY_ENTRY))
-                    elif cmd==b"back" and page.history().canGoBack():
-                        view.back()
+                    elif cmd==b"back":
+                        if page.history().canGoBack():view.back()
+                    elif cmd==b"forward":
+                        if page.history().canGoForward():view.forward()
                     elif cmd==b"refresh" and allowed(page.url(),siteid,True):
                         view.reload()
                     else:
                         view.setUrl(target)
             except Exception:
                 quit_child(4)
+        if shop:
+            page.loadProgress.connect(reveal)
         page.loadFinished.connect(complete)
         page.renderProcessTerminated.connect(lambda *_:message("网页进程已停止，请刷新。"))
         fast=QTimer(win)
         fast.timeout.connect(tick)
-        fast.start(180)
+        fast.start(50 if shop else 180)
         guard_timer=QTimer(win)
         guard_timer.timeout.connect(route_tick)
         if not direct:

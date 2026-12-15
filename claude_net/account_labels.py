@@ -63,20 +63,22 @@ def _dot(tag):
 
 _STYLE = """
 QPushButton#tagFilter, QPushButton#tagManage, QPushButton#tagMore, QPushButton#tagChip {
-    min-height:0; padding:0 10px; color:#576378; border:1px solid transparent;
-    border-radius:7px; background:transparent; font-weight:500; font-size:13px;}
-QPushButton#tagChip {background:#f2f4f7; padding:0 7px; color:#49576d; font-size:12px;}
-QPushButton#tagChip[empty="true"] {color:#5d6d8a; border:1px dashed #d8dfeb; background:transparent;}
+    min-height:0; padding:0 10px; color:#576378; border:1px solid #d2ddef;
+    border-radius:7px; background:#fff; font-weight:500; font-size:13px;}
+QPushButton#tagChip {background:#f6f8fc; padding:0 7px; color:#49576d; font-size:12px;}
+QPushButton#tagChip[empty="true"] {color:#5d6d8a; border:1px dashed #b5c5e1;}
 QPushButton#tagManage {color:#556379; padding:0 6px; font-size:12px;}
 QPushButton#tagMore {padding:0 7px;}
 QPushButton#tagMore::menu-indicator {image:none;width:0;}
 QPushButton#tagFilter:hover, QPushButton#tagChip:hover, QPushButton#tagMore:hover,
-QPushButton#tagManage:hover {background:#edf1ff; border-color:#d9e0f5; color:#4d60b5;}
-QPushButton#tagFilter:checked {background:#e5eafa; color:#3f54b3; font-weight:600;}
+QPushButton#tagManage:hover {background:#edf1ff; border-color:#adbeea; color:#4d60b5;}
+QPushButton#tagFilter:checked {background:#e5eafa; border-color:#b0c1f2; color:#3f54b3; font-weight:600;}
 QPushButton#tagFilter:pressed, QPushButton#tagChip:pressed, QPushButton#tagMore:pressed,
 QPushButton#tagManage:pressed {background:#dce4ff;}
 QPushButton#tagFilter:focus, QPushButton#tagChip:focus, QPushButton#tagMore:focus,
-QPushButton#tagManage:focus {border-color:#7689cf;}
+QPushButton#tagManage:focus {border-color:#526bc5;}
+QPushButton#tagFilter:disabled, QPushButton#tagChip:disabled, QPushButton#tagMore:disabled,
+QPushButton#tagManage:disabled {background:#f1f3f8; color:#818da3; border-color:#dce2ed;}
 """
 
 
@@ -119,7 +121,8 @@ class _Pill(QPushButton):
 
     def sizeHint(self):
         self.ensurePolished()
-        return QSize(self._padding() + self.fontMetrics().horizontalAdvance(self.caption + self.suffix),
+        # Qt rounds horizontalAdvance, while elidedText uses fractional glyph widths.
+        return QSize(self._padding() + self.fontMetrics().horizontalAdvance(self.caption + self.suffix) + 1,
                      self.height())
 
     def resizeEvent(self, event):
@@ -228,19 +231,21 @@ class TagStrip(QWidget):
 
 
 _DIALOG_STYLE = """
-QCheckBox {spacing:10px; padding:6px 9px; color:#364560; border-radius:8px; border:1px solid transparent;}
+QCheckBox {spacing:10px; padding:6px 9px; color:#364560; border-radius:8px;}
 QCheckBox::indicator {width:16px; height:16px; background:transparent; border:none; image:none;}
 QCheckBox:hover {background:#f3f5fa;}
 QCheckBox:checked {background:#e8edff; color:#2e3b5c;}
-QCheckBox:focus {border-color:#7689cf;}
-QCheckBox:disabled {background:transparent; color:#929db2;}
+QCheckBox:pressed {background:#dce6ff;}
+QCheckBox:disabled {background:#f4f6fa; color:#929db2;}
 QListWidget {padding:4px; border-color:#e0e5f0; outline:none;}
 QListWidget:focus {border-color:#7689cf;}
 QListWidget::item {padding:8px; border-radius:8px; color:#364560;}
 QListWidget::item:hover {background:#f3f5fa;}
 QListWidget::item:selected {background:#e8edff; color:#2e3b5c;}
-QPushButton#tagDelete {color:#ae4744;}
-QPushButton#tagDelete:hover {background:#fef2f0;}
+QPushButton#tagDelete:enabled {color:#ae4744; border-color:#e9c5c1;}
+QPushButton#tagDelete:enabled:hover {background:#fef2f0; border-color:#dc9991;}
+QPushButton#tagDelete:enabled:pressed {background:#f8dfdc;}
+QPushButton#tagDelete:enabled:focus {border-color:#bc5149;}
 """
 
 
@@ -305,7 +310,7 @@ class TagEditor(_TagDialog):
     def __init__(self, window, account):
         super().__init__(window, "编辑标签")
         self.owner = account["id"]
-        self.shell.add_owner(account["name"])
+        self.shell.add_owner(window.display_owner(account["id"], account["name"]) if getattr(window, "discreet", False) else account["name"])
         line = QHBoxLayout()
         self.entry.setPlaceholderText(f"输入新标签，最多 {MAX_LENGTH} 个字符")
         self.entry.setAccessibleName("新标签")

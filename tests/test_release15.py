@@ -117,13 +117,15 @@ class Layout(unittest.TestCase):
             (datetime.now() + timedelta(hours=23, minutes=56)).timestamp())
         w = open_window(data)
         self.addCleanup(close_window, w)
+        w.resize(1080, 790)
+        settle()
         a, b = visible_cards(w)[:2]
         for field in ("resetStrip", "memberStrip", "cardTrend", "cardPrimary"):
             pair = [tile.findChild(QPushButton, field) for tile in (a, b)]
             self.assertEqual(*(button.mapTo(w, QPoint()).y() for button in pair))
         self.assertLess(a.reset_strip.geometry().right(), a.member_strip.x())
-        self.assertEqual(w.sidebar_scroll.verticalScrollBar().maximum(), 0)
-        self.assertTrue(all(w.nav[n].property("networkChild") for n in (6, 5, 4, 3, 1)))
+        self.assertEqual(tuple(w.nav), (0, 7, 5, 2, 8, 10))
+        self.assertTrue(all(w.rect().contains(item.mapTo(w, item.rect().bottomRight())) for item in w.nav.values()))
         with patch.object(w, "edit_card_times") as edit:
             for tile, field in ((a, a.reset_strip), (b, b.member_strip)):
                 QTest.mouseClick(field, Qt.LeftButton)

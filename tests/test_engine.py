@@ -310,6 +310,17 @@ class CoreIntegration(unittest.TestCase):
                 self.assertEqual(set(visible)&{"Front","Residential","Subscription"},set(names))
                 self.assertTrue(e.alive())
 
+    def test_one_shot_probes_load_strict_rules_in_bundled_mihomo(self):
+        front,home=nodes()
+        for core, outbound, count in ((mod.Engine._for_delay(self.core,front),"Subscription",1),
+                         (mod.Engine._for_discovery(self.core,front,home,route="chain"),"Residential",2)):
+            with self.subTest(outbound=outbound),contextlib.ExitStack() as stack:
+                stack.callback(core.stop)
+                core.start()
+                rules=core._request("/rules")["rules"]
+                self.assertEqual([r["proxy"] for r in rules],["REJECT","REJECT"]+[outbound]*count+["REJECT"])
+                self.assertEqual(rules[-1]["type"],"Match")
+
     def test_authenticated_controller_rules_and_connection_scope(self):
         requests=[]
         def front(sock):

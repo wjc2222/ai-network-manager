@@ -8,8 +8,6 @@ from PySide6.QtCore import Qt,QTimer,QLockFile
 from PySide6.QtNetwork import QLocalServer,QLocalSocket
 from PySide6.QtWidgets import QApplication,QMessageBox
 from claude_net import APP_NAME
-from claude_net.theme import brand
-from claude_net.window import MainWindow
 
 
 def run(argv):
@@ -26,6 +24,7 @@ def run(argv):
     if len(argv)==4 and argv[1]=="--web-check":
         from claude_net.webcheck import run_webcheck
         return run_webcheck(int(argv[2]),int(argv[3]))
+    from claude_net.theme import brand
     app=QApplication(argv)
     app.setApplicationName(APP_NAME);app.setWindowIcon(brand(64))
     home=Path(os.environ["LOCALAPPDATA"])/"ClaudeNetworkManager"
@@ -47,6 +46,7 @@ def run(argv):
             if sock.bytesAvailable() or sock.waitForReadyRead(1000):reply+=bytes(sock.readAll())
             elif sock.state()==QLocalSocket.UnconnectedState:break
         return 0 if reply==b"stopped\n" else 4
+    from claude_net.window import MainWindow
     try:win=MainWindow()
     except Exception:
         QMessageBox.critical(None,APP_NAME,"本机配置无法解密或读取。原文件已保留，没有覆盖。");return 2
@@ -64,6 +64,7 @@ def run(argv):
                 if cmd==b"show\n":win.showNormal();win.raise_();win.activateWindow();peer.disconnectFromServer()
                 elif cmd==b"stop\n":
                     win.pending_account=None
+                    win.discovery_status(cancel=True)
                     win.cancel_proxy_test()
                     win.speed_cancel.set()
                     if win.unclosed_test:
@@ -72,9 +73,10 @@ def run(argv):
                         win.mode="stopping";win.session.stop();win.draw()
                     def ack():
                         if peer not in peers:return
-                        if win.mode=="stop_failed" or win.session.stop_failed or win.unclosed_test:
+                        discovery=win.discovery_status()
+                        if discovery=="stop_failed" or win.mode=="stop_failed" or win.session.stop_failed or win.unclosed_test:
                             peer.write(b"stop_failed\n");peer.flush();peer.disconnectFromServer();return
-                        if win.route_token or win.session.active or win.proxy_testing or win.speed_busy or win.busy:
+                        if discovery=="running" or win.route_token or win.session.active or win.proxy_testing or win.speed_busy or win.busy:
                             QTimer.singleShot(150,ack);return
                         if win.mode=="stopping":
                             win.clear_evidence();win.draw()

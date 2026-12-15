@@ -150,6 +150,8 @@ class AccountIsolation(unittest.TestCase):
         w = self.w
         w.resize(w.minimumSize())
         self.verified()
+        # Deliberately exercise a scrolling page even when the compact layout fits.
+        w.scroll.widget().setMinimumHeight(w.scroll.viewport().height()+110)
         w.activateWindow()
         self.app.processEvents()
         eye = self.eye()

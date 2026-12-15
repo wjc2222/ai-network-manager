@@ -115,11 +115,11 @@ class SubscriptionBoardTests(unittest.TestCase):
         state.pop("privacy")
         w = self.start(state)
         self.tap("toggleNodeNames")
-        self.assertIn("节点 01", self.item("nodeCard_1").accessibleName())
-        self.assertEqual(self.item("nodeCard_2").accessibleName(), "节点 02")
+        self.assertEqual("节点 02", self.item("nodeCard_1").accessibleName())
+        self.assertEqual(self.item("nodeCard_2").accessibleName(), "节点 03")
         self.tap("nodeCard_2")
         d = AccountForm(w, w.state, w.selected())
-        self.assertEqual(d.front.currentText(), "节点 02")
+        self.assertEqual(d.front.currentText(), "节点 03")
         self.assertEqual(d.front.currentData(), w.selected()["front"])
         d.close()
         sub = w.state["subscriptions"][0]
@@ -128,7 +128,7 @@ class SubscriptionBoardTests(unittest.TestCase):
             w.import_task(sub["name"], sub["source"], sub["value"], sub["id"])
         w.draw()
         settle()
-        self.assertEqual(self.item("nodeCard_2").accessibleName(), "节点 02")
+        self.assertEqual(self.item("nodeCard_2").accessibleName(), "节点 03")
         self.assertNotIn("sub.example.org", self.item("subscriptionCard_1").toolTip())
 
     def test_first_account_cannot_save_front_as_its_own_landing(self):
@@ -174,7 +174,8 @@ class SubscriptionBoardTests(unittest.TestCase):
         d.server.setText("home.example.org")
         d.ip.setText("8.8.8.8")
         d.submit()
-        with patch("claude_net.window.AccountForm", return_value=d), \
+        d.imported_subscriptions, d.launch_after = [], False
+        with patch("claude_net.window.SetupWizard", return_value=d), \
              patch.object(d, "exec", return_value=QDialog.Accepted), \
              patch.object(w, "usable_profile", return_value=True):
             w.account_form()
@@ -219,7 +220,7 @@ class SubscriptionBoardTests(unittest.TestCase):
         settle()
         self.assertEqual(self.item("nodeGrid").columns, 2)
         self.assertEqual(w.scroll.horizontalScrollBar().maximum(), 0)
-        self.assertEqual(len(self.item("nodeGrid").items), 61)
+        self.assertEqual(len(self.item("nodeGrid").items), 121)
         self.item("nodeSearch").setText("134")
         settle()
         self.tap("nodeCard_133")

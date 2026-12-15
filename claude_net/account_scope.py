@@ -95,6 +95,8 @@ class AccountScope:
         return self.save(update)
 
     def show_ip(self):
+        if getattr(self, "discreet", False):
+            return False
         return self.reveal if self.reveal is not None else not self.state.get("privacy", True)
 
     def home_ip(self, value):
@@ -133,7 +135,7 @@ class AccountScope:
     def toggle_ip(self, button):
         field, current = self._ip_widgets()
         value = self.measured_home_exit()
-        if field is None or current is not button or not value:
+        if getattr(self, "discreet", False) or field is None or current is not button or not value:
             return
         self.reveal = not self.show_ip()
         if self.reveal:

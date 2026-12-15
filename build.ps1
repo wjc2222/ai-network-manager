@@ -10,7 +10,7 @@ The build prints the exact isolated temporary directory for subsequent inspectio
 [CmdletBinding()]
 param(
     [string] $Python = 'python',
-    [string] $OutputParent = (Join-Path $PSScriptRoot 'Windows第十八版')
+    [string] $OutputParent = (Join-Path $PSScriptRoot 'Windows第二十版')
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw '需要在 Windows x64 环境构建。' }

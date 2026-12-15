@@ -62,8 +62,11 @@ class Panels(unittest.TestCase):
         w.clear_evidence();self.assertFalse(w.metrics)
     def test_environment_buttons_and_report(self):
         w=self.win;w.goto(2)
-        self.assertTrue({"IP 综合","Claude 专项","Ping0","浏览器环境","判定标准与记录"}.issubset(
+        self.assertIn("判定标准与记录",{b.text() for b in w.scroll.widget().findChildren(QPushButton)})
+        w.scroll.widget().findChild(QPushButton,"hubTab_sites").click()
+        self.assertTrue({"IP 综合","Claude 专项","Ping0","浏览器环境"}.issubset(
             {b.text() for b in w.scroll.widget().findChildren(QPushButton)}))
+        w.scroll.widget().findChild(QPushButton,"hubTab_checks").click()
         with patch("claude_net.checks.run_checks",return_value=[dict(name="样本",status="ok",detail="已确认")]):
             w.run_env();end=time.monotonic()+4
             while w.busy and time.monotonic()<end:self.app.processEvents();time.sleep(.01)

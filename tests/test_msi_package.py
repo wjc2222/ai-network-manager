@@ -1,18 +1,21 @@
 """Inspect MSI tables and extract the embedded CAB without installing anything."""
 import ctypes
 import hashlib
+import os
+import struct
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 SUPPORTED = sys.platform == "win32" and (3, 11) <= sys.version_info[:2] < (3, 13)
 if SUPPORTED:
     from windows_build import build_msi as builder
 
 
-def extract_cab(package, work):
+def extract_stream(package, query, dest):
     api = ctypes.windll.msi
     db, view, row = ctypes.c_uint(), ctypes.c_uint(), ctypes.c_uint()
 
@@ -22,13 +25,11 @@ def extract_cab(package, work):
 
     try:
         check(api.MsiOpenDatabaseW(str(package), None, ctypes.byref(db)))
-        query = "SELECT `Data` FROM `_Streams` WHERE `Name`='payload.cab'"
         check(api.MsiDatabaseOpenViewW(db, query, ctypes.byref(view)))
         check(api.MsiViewExecute(view, 0))
         check(api.MsiViewFetch(view, ctypes.byref(row)))
         buf = ctypes.create_string_buffer(1024 * 1024)
-        cab = work / "content.cab"
-        with cab.open("xb") as output:
+        with dest.open("xb") as output:
             while True:
                 count = ctypes.c_uint(len(buf))
                 check(api.MsiRecordReadStream(row, 1, buf, ctypes.byref(count)))
@@ -39,6 +40,10 @@ def extract_cab(package, work):
         for handle in row, view, db:
             if handle.value:
                 api.MsiCloseHandle(handle)
+
+
+def extract_cab(package, work):
+    extract_stream(package, "SELECT `Data` FROM `_Streams` WHERE `Name`='payload.cab'", work / "content.cab")
     dest = work / "unpacked"
     dest.mkdir()
     subprocess.run(["expand.exe", "content.cab", "-F:*", "unpacked"], cwd=work,
@@ -75,12 +80,21 @@ class MsiPackage(unittest.TestCase):
             (internal / "第三方许可说明.txt").write_bytes(b"text")
             (internal / "library.pyd").write_bytes(b"library")
             package = work / "安装包.msi"
-            builder.build(source, package)
+            with patch.dict(os.environ, AINET_BUILD=""):
+                builder.build(source, package)
             with self.assertRaises(FileExistsError):
                 builder.build(source, package)
             with self.assertRaises(ValueError):
                 builder.build(source, source / "unsafe.msi")
             self.check_package(source, package, work)
+
+            # A release build must use the same ICO that was supplied to PyInstaller.
+            release = work / "release.msi"
+            with patch.dict(os.environ, AINET_BUILD=str(work)), patch(
+                    "packaging_support.icon", side_effect=AssertionError("unexpected redraw")):
+                builder.build(source, release)
+            extract_stream(release, "SELECT `Data` FROM `Icon`", work / "release.ico")
+            self.assertEqual(digest(work / "brand.ico"), digest(work / "release.ico"))
 
     def check_package(self, source, package, work):
         db = builder.msi.OpenDatabase(str(package), builder.msi.MSIDBOPEN_READONLY)
@@ -98,8 +112,14 @@ class MsiPackage(unittest.TestCase):
             self.assertEqual(rows(db, "Media", "Cabinet"), [("#payload.cab",)])
             self.assertEqual(rows(db, "CustomAction", "Action"), [])
             self.check_location(db, props)
-            shortcut, = rows(db, "Shortcut", "Directory_,Target")
-            self.assertEqual(shortcut[0], "ProgramMenuFolder")
+            self.assertEqual(rows(db, "Icon", "Name"), [(props["ARPPRODUCTICON"],)])
+            text = {(dialog, control): value for dialog, control, value in
+                    rows(db, "Control", "Dialog_,Control,`Text`")}
+            self.assertIn("桌面", text["Welcome", "Info"])
+            shortcuts = rows(db, "Shortcut", "Directory_,Target,Icon_,IconIndex,Component_,WkDir")
+            self.assertCountEqual([r[0] for r in shortcuts], ["ProgramMenuFolder", "DesktopFolder"])
+            actions = dict(rows(db, "InstallExecuteSequence", "Action,`Sequence`"))
+            self.assertLess(int(actions["RemoveShortcuts"]), int(actions["CreateShortcuts"]))
             folders = {key: (parent, name.split("|")[-1]) for key, parent, name in
                        rows(db, "Directory", "Directory,Directory_Parent,DefaultDir")}
             self.assertEqual(folders["INSTALLDIR"], ("UserPrograms", "AI Network Manager"))
@@ -111,9 +131,21 @@ class MsiPackage(unittest.TestCase):
                     folder, name = folders[folder]
                     path = name / path
                 mapping[key] = path
-            self.assertEqual(mapping[shortcut[1][2:-1]], Path(builder.EXE))
+            exe_key, = [key for key, path in mapping.items() if path == Path(builder.EXE)]
+            for folder, target, icon, index, component, cwd in shortcuts:
+                self.assertEqual(folders[folder], ("TARGETDIR", "."))
+                self.assertEqual((icon, index), (props["ARPPRODUCTICON"], "0"))
+                self.assertEqual((component, cwd), ("INSTALLDIR", "INSTALLDIR"))
+                self.assertEqual(target, f"[#{exe_key}]")
         finally:
             db.Close()
+        icon_file = work / "brand.ico"
+        extract_stream(package, "SELECT `Data` FROM `Icon`", icon_file)
+        data = icon_file.read_bytes()
+        reserved, kind, count = struct.unpack_from("<HHH", data)
+        self.assertEqual((reserved, kind), (0, 1))
+        sizes = {data[6 + 16 * i] or 256 for i in range(count)}
+        self.assertTrue({16, 32, 48, 256} <= sizes)
         dest = extract_cab(package, work)
         self.assertEqual(set(mapping), {p.name for p in dest.iterdir()})
         self.assertEqual(set(mapping.values()), {p.relative_to(source) for p in source.rglob("*") if p.is_file()})

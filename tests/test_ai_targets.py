@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-from PySide6.QtWidgets import QApplication,QPushButton
+from PySide6.QtWidgets import QApplication,QPushButton,QComboBox
 from claude_net.window import MainWindow
 from claude_net.targets import TARGETS
 from claude_net.model import make_account,uid,read_state,account_dir,profile_root
@@ -58,11 +58,16 @@ class TargetSelection(unittest.TestCase):
 
     def choose(self,key):
         self.select_group(key)
-        w=self.w;w.scroll.widget().findChild(QPushButton,"choose_"+key).click()
+        w=self.w
+        combo = w.scroll.widget().findChild(QComboBox, "entry_"+TARGETS[key].service)
+        option = combo.findData(key)
+        self.assertGreaterEqual(option,0)
+        combo.setCurrentIndex(option)
+        combo.activated.emit(option)
         self.qt.processEvents()
         self.assertEqual(w.preference("target","desktop"),key)
         self.assertEqual(w.scroll.horizontalScrollBar().maximum(),0)
-        self.assertTrue(w.scroll.widget().findChild(QPushButton,"choose_"+key).isChecked())
+        self.assertEqual(w.scroll.widget().findChild(QComboBox,"entry_"+TARGETS[key].service).currentData(),key)
 
     def test_legacy_and_per_account_target(self):
         w=self.w;self.assertEqual(w.windowTitle(),APP_NAME)
@@ -70,7 +75,7 @@ class TargetSelection(unittest.TestCase):
         for key in ("desktop","browser","gemini_web","gpt_web","gpt_app","antigravity"):
             self.choose(key)
             with patch.object(w,"start") as start:
-                primary=next(x for x in w.scroll.widget().findChildren(QPushButton) if x.property("kind")=="launch")
+                primary=w.scroll.widget().findChild(QPushButton, "launch_"+key)
                 primary.click();start.assert_called_once_with(key)
         w.switch(self.b["id"]);self.assertEqual(w.preference("target","desktop"),"browser")
         self.choose("gemini_web")
@@ -129,8 +134,8 @@ class TargetSelection(unittest.TestCase):
             for tab,keys in (("browser",("chrome","browser")),("gemini_web",("gemini_chrome","gemini_web")),
                              ("gpt_web",("gpt_chrome","gpt_web"))):
                 self.select_group(tab)
-                w.scroll.widget().findChild(QPushButton,"choose_"+tab).click()
                 for key in keys:
+                    self.choose(key)
                     item=w.scroll.widget().findChild(QPushButton,"launch_"+key)
                     self.assertTrue(item.isEnabled())
                     item.click()
@@ -145,11 +150,12 @@ class TargetSelection(unittest.TestCase):
         w=self.w
         self.choose("browser")
         with patch.object(w,"start") as start:
+            self.choose("chrome")
             w.scroll.widget().findChild(QPushButton,"launch_chrome").click()
             start.assert_called_once_with("chrome")
         self.choose("desktop")
         self.select_group("gemini_web")
-        w.scroll.widget().findChild(QPushButton,"choose_gemini_web").click()
+        self.choose("gemini_chrome")
         self.assertEqual(w.preference("target","desktop"),"gemini_chrome")
         w.switch(self.b["id"]);self.assertEqual(w.preferred_browser(),"Edge")
         w.launch_web("chrome",self.a["id"])
@@ -163,13 +169,17 @@ class TargetSelection(unittest.TestCase):
     def test_missing_chrome_or_save_error_never_opens_a_different_browser(self):
         w=self.w
         with patch.object(desktop,"chrome_executable",side_effect=desktop.DesktopError("missing")),patch.object(w,"start") as start:
-            self.choose("browser")
+            self.choose("chrome")
             chrome=w.scroll.widget().findChild(QPushButton,"launch_chrome")
             self.assertFalse(chrome.isEnabled());chrome.click();start.assert_not_called()
+            self.choose("browser")
             self.assertTrue(w.scroll.widget().findChild(QPushButton,"launch_browser").isEnabled())
         w.draw()
         with patch.object(w,"save",return_value=False),patch.object(w,"start") as start:
-            w.scroll.widget().findChild(QPushButton,"launch_chrome").click()
+            combo=w.scroll.widget().findChild(QComboBox,"entry_Claude")
+            combo.activated.emit(combo.findData("chrome"))
+            self.assertIsNone(w.scroll.widget().findChild(QPushButton,"launch_chrome"))
+            w.launch_entry("chrome",self.a["id"])
             start.assert_not_called()
             self.assertEqual(w.preference("target","desktop"),"browser")
 

@@ -94,6 +94,7 @@ class RouteAccounts(unittest.TestCase):
                 w.actual="1.1.1.1"
                 w.account_id=w.state["selected"]
                 w.draw()
+                w.scroll.widget().findChild(QPushButton,"hubTab_sites").click()
                 buttons={b.text():b for b in w.scroll.widget().findChildren(QPushButton)}
                 buttons["IPPure"].click()
                 h=w.inline_host

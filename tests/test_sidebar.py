@@ -60,21 +60,25 @@ class Sidebar(unittest.TestCase):
         w.deleteLater()
         QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
+    def services(self):
+        if self.w.navindex != 0:return {}
+        return {key:self.w.scroll.widget().findChild(QPushButton, "group_"+key) for key in self.w.services}
+
     def selected_services(self):
-        return [name for name, button in self.w.service_nav.items() if button.isChecked()]
+        return [name for name, button in self.services().items() if button.isChecked()]
 
     def click_service(self, service):
-        self.w.service_nav[service].click()
+        self.services()[service].click()
         self.qt.processEvents()
 
     def test_each_shortcut_opens_the_protection_page_with_the_saved_target_and_one_highlight(self):
         w = self.w
-        self.assertEqual(w.navindex, 7)
-        self.assertEqual(self.selected_services(), [])
-        self.assertEqual(set(w.service_nav), {"OpenAI", "Claude", "Google"})
+        self.assertEqual(w.navindex, 0)
+        self.assertEqual(self.selected_services(), ["Claude"])
+        self.assertEqual(set(self.services()), {"OpenAI", "Claude", "Google"})
         for k, title in (("OpenAI", "ChatGPT"), ("Claude", "Claude"), ("Google", "Gemini")):
-            item = w.service_nav[k]
-            self.assertEqual(item.objectName(), "sideService_" + k)
+            item = self.services()[k]
+            self.assertEqual(item.objectName(), "group_" + k)
             self.assertIn(title, item.text())
             self.assertIs(w.findChild(QPushButton, item.objectName()), item)
         with patch.object(w, "start") as start, patch.object(w, "session") as session:
@@ -92,6 +96,7 @@ class Sidebar(unittest.TestCase):
             w.nav[page].click()
             self.assertEqual(w.navindex, page)
             self.assertEqual(self.selected_services(), [])
+            w.nav[0].click()
             self.click_service("OpenAI")
 
     def test_active_route_stays_in_place_and_preferences_do_not_cross_accounts(self):
@@ -143,65 +148,35 @@ class Sidebar(unittest.TestCase):
                 setattr(w, attr, value)
                 try:
                     w.draw()
-                    for button in w.service_nav.values():
+                    for button in self.services().values():
                         self.assertFalse(button.isEnabled())
                         button.click()
-                    self.assertEqual(w.navindex, 7)
+                    self.assertEqual(w.navindex, 0)
                     self.assertEqual(w.selected()["target"], "desktop")
-                    self.assertEqual(self.selected_services(), [])
+                    self.assertEqual(self.selected_services(), ["Claude"])
                 finally:
                     setattr(w, attr, initial)
                     w.draw()
-        self.assertTrue(all(b.isEnabled() for b in w.service_nav.values()))
+        self.assertTrue(all(b.isEnabled() for b in self.services().values()))
 
-    def test_network_tools_are_expanded_in_original_order_and_can_be_collapsed(self):
+    def test_only_six_destinations_and_network_children_keep_parent_highlight(self):
         w = self.w
-        indexes = (6, 5, 4, 3, 1)
-        tools = [w.nav[index] for index in indexes]
-        self.assertEqual([b.text().strip() for b in tools], ["Clash 配置", "代理", "规则", "连接", "概览"])
-        self.assertTrue(w.tools_group.isChecked())
-        self.assertTrue(all(b.isVisible() for b in tools))
-        positions = [b.mapTo(w, QPoint(0,0)).y() for b in tools]
-        self.assertTrue(all(a < b for a,b in zip(positions, positions[1:])))
-        w.tools_group.click()
-        self.assertFalse(w.tools_group.isChecked())
-        self.assertTrue(all(b.isHidden() for b in tools))
-        self.assertEqual(w.navindex, 7)
-        w.goto(4)
-        self.assertEqual(w.navindex, 4)
-        self.assertTrue(w.tools_group.isChecked())
-        self.assertTrue(all(b.isVisible() for b in tools))
-        w.tools_group.click()
-        w.tools_group.click()
-        self.assertTrue(all(b.isVisible() for b in tools))
+        self.assertEqual([b.text().strip() for b in w.nav.values()],
+                         ["概览","账号管理","网络配置","环境检测","AI 代充与中转站","使用教程"])
+        for page in (5, 6, 11, 4, 3):
+            w.goto(page)
+            self.assertEqual(w.navindex,page)
+            self.assertEqual([i for i,b in w.nav.items() if b.isChecked()],[5])
 
     def test_every_sidebar_control_is_reachable_at_the_minimum_window_size(self):
         w = self.w
         w.resize(w.minimumSize())
         self.qt.processEvents()
-        scroller = w.sidebar_scroll
-        self.assertIsInstance(scroller, QScrollArea)
-        self.assertIsNot(scroller, w.scroll)
-        self.assertEqual(scroller.horizontalScrollBar().maximum(), 0)
-        viewport = scroller.viewport()
-        visible_buttons = [b for b in [*w.service_nav.values(), *w.nav, w.tools_group] if b.isVisible()]
-        self.assertIn(w.nav[9], visible_buttons)
-        self.assertTrue(viewport.isAncestorOf(w.nav[1]))
-        for button in visible_buttons:
-            with self.subTest(name=button.text().strip()):
-                if viewport.isAncestorOf(button):
-                    scroller.ensureWidgetVisible(button, 0, 0)
-                    self.qt.processEvents()
-                    container = viewport
-                else:
-                    container = w
-                for point in (button.rect().topLeft(), button.rect().bottomRight()):
-                    self.assertTrue(container.rect().contains(button.mapTo(container, point)))
-        # Scroll back from the bottom and activate a real control with a mouse click.
-        first = w.service_nav["OpenAI"]
-        if viewport.isAncestorOf(first):
-            scroller.ensureWidgetVisible(first, 0, 0)
-            self.qt.processEvents()
-        QTest.mouseClick(first, Qt.LeftButton)
-        self.assertEqual(w.navindex, 0)
-        self.assertEqual(self.selected_services(), ["OpenAI"])
+        for button in w.nav.values():
+            self.assertTrue(button.isVisible())
+            for point in (button.rect().topLeft(), button.rect().bottomRight()):
+                self.assertTrue(w.rect().contains(button.mapTo(w, point)))
+        self.assertIsNotNone(w.scroll.widget().findChild(QPushButton,"openSettings"))
+        QTest.mouseClick(self.services()["OpenAI"], Qt.LeftButton)
+        self.assertEqual(w.navindex,0)
+        self.assertEqual(self.selected_services(),["OpenAI"])

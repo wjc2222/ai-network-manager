@@ -112,15 +112,15 @@ def archive(folder: Path, target: Path):
 def icon(work: Path):
     from PySide6.QtCore import QBuffer, QIODevice
     from PySide6.QtWidgets import QApplication
-    from claude_net.theme import brand
+    from claude_net.branding import ICON_SIZES, artwork
 
     app = QApplication.instance() or QApplication(["build-icon", "-platform", "offscreen"])
-    sizes = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
+    sizes = ICON_SIZES
     offset = 6 + 16 * len(sizes)
     table = bytearray(struct.pack("<HHH", 0, 1, len(sizes)))
     payload = bytearray()
     for size in sizes:
-        pix = brand(size).pixmap(size, size)
+        pix = artwork(size)
         assert not pix.isNull() and pix.width() == pix.height() == size
         buffer = QBuffer()
         buffer.open(QIODevice.WriteOnly)
@@ -151,6 +151,14 @@ def finish(dest: Path):
         raise RuntimeError("Missing PyInstaller onedir output")
     check_webengine(dest)
     check_frozen_core(dest)
+    from claude_net.guide import TOPICS, IMAGE_DIR
+    tutorial = dest / "_internal" / "claude_net" / "guide_images"
+    images = {step.image + ".png" for topic in TOPICS.values() for step in topic.steps if step.image}
+    if not images or {p.name for p in tutorial.glob("*.png")} != images:
+        raise RuntimeError("Incomplete offline guide or unexpected screenshot")
+    for filename in images:
+        if digest(tutorial / filename) != digest(IMAGE_DIR / filename):
+            raise RuntimeError("Offline screenshot mismatch: " + filename)
     # Never import the user's external installation, subscriptions or state.
     binary = dest / "core" / "mihomo.exe"
     binary.parent.mkdir()

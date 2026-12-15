@@ -125,7 +125,7 @@ class ServiceTimeUI(unittest.TestCase):
         a,b=(page.findChild(QLabel,"value_"+k) for k in ("reset","expiry"))
         row=a.parentWidget()
         self.assertEqual(row,b.parentWidget())
-        self.assertLess(a.geometry().right(),b.geometry().left())
+        self.assertLess(a.geometry().bottom(),b.geometry().top())
 
     def test_edit_both_times_and_reopen_from_encrypted_store(self):
         local=QDateTime.fromString("2034-11-07T08:45:00",Qt.ISODate)
@@ -171,6 +171,11 @@ class ServiceTimeUI(unittest.TestCase):
         self.assertEqual(read_state(self.store)["accounts"][0]["service_times"],{"gemini":initial["gemini"]})
         self.assertEqual(self.values(),("未记录","未记录"))
 
+    def select_entry(self,group,key):
+        from PySide6.QtWidgets import QComboBox
+        combo=self.w.scroll.widget().findChild(QComboBox,"entry_"+group)
+        combo.activated.emit(combo.findData(key))
+
     def test_account_and_service_scoping_and_no_implicit_launch(self):
         def setup(state):
             for index,account in enumerate(state["accounts"]):
@@ -182,10 +187,10 @@ class ServiceTimeUI(unittest.TestCase):
                 if i:self.w.switch(owner)
                 self.assertEqual(self.values()[1],f"203{i}-12-01")
                 self.click("group_Google");self.assertEqual(self.values()[1],f"203{i}-12-02")
-                self.click("choose_antigravity");self.assertEqual(self.values()[1],f"203{i}-12-03")
+                self.select_entry("Google","antigravity");self.assertEqual(self.values()[1],f"203{i}-12-03")
                 self.click("group_Claude");self.assertEqual(self.values()[1],f"203{i}-12-01")
                 self.assertEqual(self.w.preference("target","desktop"),"desktop")
-                self.click("choose_browser");self.assertEqual(self.values()[1],f"203{i}-12-01")
+                self.select_entry("Claude","browser");self.assertEqual(self.values()[1],f"203{i}-12-01")
                 self.click("group_Google");self.assertEqual(self.w.preference("target","desktop"),"antigravity")
             launch.assert_not_called();request.assert_not_called()
         self.assertEqual(self.w.scroll.horizontalScrollBar().maximum(),0)

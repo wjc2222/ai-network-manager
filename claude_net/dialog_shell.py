@@ -1,24 +1,39 @@
 """Shared layout for the manager's local configuration dialogs."""
 from html import escape
-from PySide6.QtCore import Qt, QSize
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout
+from PySide6.QtCore import QEvent, QObject, Qt, QSize
+from PySide6.QtWidgets import QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout
 
 from .theme import button, icon_label, label
 
 
 STYLE = """
-QDialog#managerDialog {background:#f3f5fa;}
-QLabel#dialogIcon {border-radius:11px;background:#e6ebfb;border:1px solid #dfe5f7;}
-QLabel#dialogHeading {font-size:21px;font-weight:700;color:#182b51;background:transparent;}
+QDialog#managerDialog {background:qlineargradient(x1:0,y1:0,x2:1,y2:0.65,
+    stop:0 #eff0ff,stop:0.55 #f7f8fc,stop:1 #eff9f8);}
+QLabel#dialogIcon {border-radius:12px;background:#e3e6ff;border:1px solid #d6dbfc;}
+QLabel#dialogHeading {font-size:21px;font-weight:700;color:#22274a;background:transparent;}
 QLabel#dialogOwner {color:#536483;background:transparent;}
-QFrame#dialogSurface {background:#ffffff;border:1px solid #dfe6f2;border-radius:16px;}
+QFrame#dialogSurface {background:#ffffff;border:1px solid #dfe4f0;border-radius:17px;}
 QFrame#dialogSurface QLabel {background:transparent;color:#39455e;}
 QLabel#dialogError {border:1px solid #ebccc7;border-radius:7px;background:#fff2ef;color:#913b30;padding:7px 10px;}
 QScrollArea#dialogScroll,QScrollArea#dialogScroll > QWidget {background:transparent;border:0;}
 QFrame#dialogRule {background:#e5e9f0;max-height:1px;border:0;}
 QFrame#dialogSurface QLabel#dialogSubhead {font-weight:600;color:#35476d;}
 QFrame#dialogSurface QLabel#dialogHint {color:#586780;}
-QDialog#managerDialog QPushButton:default {border-color:#4758ba;}
+QDialog#managerDialog QPushButton:default:enabled {border-color:#354bc0;}
+QDialog#managerDialog QPushButton:default:enabled:focus {border-color:#182e85;}
+QCheckBox {spacing:6px; padding:4px 6px; border:1px solid #d6e0f1; border-radius:7px; background:#fbfcff;}
+QCheckBox:hover {background:#f0f4ff; border-color:#afbee6;}
+QCheckBox:checked {background:#edf2ff; border-color:#b7c7f0;}
+QCheckBox:pressed {background:#dce6ff;}
+QCheckBox:focus {border-color:#526bc5;}
+QCheckBox:disabled {background:#f4f6fa; color:#8490a7; border-color:#dfe5ef;}
+QCalendarWidget QWidget#qt_calendar_navigationbar {background:#eef2fb; padding:3px;}
+QCalendarWidget QToolButton {background:white; color:#314165; border:1px solid #cbd7ed;
+    border-radius:6px; padding:3px 5px; margin:2px;}
+QCalendarWidget QToolButton:hover {background:#e5edff; border-color:#a7bae8;}
+QCalendarWidget QToolButton:pressed {background:#d6e1ff;}
+QCalendarWidget QToolButton:focus {border-color:#526bc5;}
+QCalendarWidget QToolButton:disabled {background:#f4f6fa; color:#8490a7; border-color:#dfe5ef;}
 QDialog#managerDialog QLineEdit:focus, QDialog#managerDialog QComboBox:focus,
 QDialog#managerDialog QDateTimeEdit:focus {background:white;border-color:#607ae7;}
 """
@@ -52,6 +67,19 @@ class _Owner(QLabel):
         display = self.fontMetrics().elidedText(self.name, Qt.ElideMiddle, self.contentsRect().width())
         self.setText(display)
         self.setToolTip(("<qt>" + escape(self.name) + "</qt>") if display != self.name else "")
+
+
+class _ActionKeys(QObject):
+    """Consume Enter before Qt can send it to an unrelated default action."""
+    def eventFilter(self, watched, event):
+        if event.type() != QEvent.KeyPress or event.key() not in (Qt.Key_Return, Qt.Key_Enter):
+            return False
+        event.accept()
+        # Checkboxes use Space. Enter on the direct-download option cannot submit.
+        if (isinstance(watched, QPushButton) and watched.isEnabled() and watched.isVisible()
+                and not event.isAutoRepeat() and event.modifiers() in (Qt.NoModifier, Qt.KeypadModifier)):
+            watched.click()
+        return True
 
 
 class DialogShell:
@@ -112,8 +140,12 @@ class DialogShell:
         footer.addWidget(cancel)
         footer.addWidget(confirm)
         self.outer.addLayout(footer)
-        for auxiliary in dialog.findChildren(QPushButton):
-            auxiliary.setAutoDefault(False)
+        self.keys = _ActionKeys(dialog)
+        for action in dialog.findChildren(QPushButton):
+            action.setAutoDefault(False)
+            action.installEventFilter(self.keys)
+        for option in dialog.findChildren(QCheckBox):
+            option.installEventFilter(self.keys)
         confirm.setDefault(True)
 
 

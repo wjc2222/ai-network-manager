@@ -52,7 +52,7 @@ class ExitDetails(QDialog):
         self.manager = manager
         self.owner = account["id"]
         self.shell = DialogShell(self, "出口核验", "shield", width=460)
-        self.shell.add_owner(account["name"])
+        self.shell.add_owner(manager.display_owner(account["id"], account["name"]) if getattr(manager, "discreet", False) else account["name"])
         fields = self.shell.fields
         self.result = label("", "section")
         self.result.setObjectName("exitCheckResult")

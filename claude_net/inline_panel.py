@@ -6,7 +6,6 @@ from pathlib import Path
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QFrame, QVBoxLayout
 
-from . import checks
 from .inline_job import JOB_ENV, OWNER_ENV, InlineJob, owner_key
 from .theme import Choice, button, icon_label, label, row
 from .webcheck import INLINE_SITES, _DIRECT_SITE
@@ -60,6 +59,7 @@ class InlineHost(QFrame):
             env.remove("AINET_INLINE_DESTINATION")
             env.remove(OWNER_ENV)
             if self.index != _DIRECT_SITE:
+                from . import checks
                 owner = checks._owner(self.port)
                 if self.closed or (self.current is not None and not self.current()):
                     self.notice.setText("线路已变化，请返回检测。")
@@ -142,9 +142,14 @@ class LinkedSite(QFrame):
             QLabel[kind="section"] {color:#192236;font-size:17px;font-weight:600;}
             QLabel {color:#34425b; font-size:13px;}
             QPushButton {color:#415071; font-size:13px; background:#f2f4f9;
-                border:1px solid #e5e9f0; border-radius:8px; padding:7px 14px;}
-            QPushButton[kind="primary"] {background:#495cbb; border-color:#495cbb;color:white;}
-            QPushButton:focus, QPushButton:hover {border-color:#8496ce;}
+                border:1px solid #cdd8eb; border-radius:8px; padding:7px 14px;}
+            QPushButton:hover {background:#e8edfc;border-color:#a6b6df;}
+            QPushButton:pressed {background:#dce5fa;border-color:#97aadb;}
+            QPushButton:focus {border-color:#526bc5;}
+            QPushButton[kind="primary"] {background:#495cbb;border-color:#38499c;color:white;}
+            QPushButton[kind="primary"]:hover {background:#394fc5;border-color:#3046b2;}
+            QPushButton[kind="primary"]:pressed {background:#32418c;border-color:#283a8c;}
+            QPushButton[kind="primary"]:focus {border-color:#182e85;}
         """)
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(12, 8, 12, 8)
@@ -211,8 +216,10 @@ class LinkedSite(QFrame):
     def handle(self, cmd):
         if self.link is None:
             return False
-        if cmd == b"refresh" and self.host:
+        if cmd in (b"refresh", b"forward") and self.host:
             self.host.command(cmd)
+        elif cmd == b"forward":
+            return True
         elif not self.dismiss():
             return True
         return cmd not in (b"home", b"relay")
@@ -253,7 +260,7 @@ class InlinePanels:
         host = self.inline_host = InlineHost(index, port, parent, current=lambda: self.inline_key()==key)
         host.key = key
         if direct:
-            head = row(icon_label("wallet", "#586bc3"), label(INLINE_SITES[index][0], "section"),
+            head = row(icon_label("wallet", "#586bc3"), label("AI 代充与中转站", "section"),
                        label("本机直连", "flag"), None)
             head.addWidget(button("充值首页", "quiet", lambda: host.command(b"home"), "home"))
             head.addWidget(button("官渠中转", "quiet", lambda: host.command(b"relay"), "swap"))
@@ -266,10 +273,12 @@ class InlinePanels:
             head = row(button("返回检测", "quiet", lambda: self.goto(2), "back"), select,
                        label("专用线路", "flag"), None)
         head.addWidget(button("后退", "quiet", lambda: host.command(b"back"), "back"))
+        head.addWidget(button("前进", "quiet", lambda: host.command(b"forward"), "next"))
         head.addWidget(button("刷新", "quiet", lambda: host.command(b"refresh"), "refresh"))
         tools = QFrame()
         tools.setObjectName("inlineTools")
-        head.setContentsMargins(14, 8, 14, 8)
+        head.setSpacing(6)
+        head.setContentsMargins(10, 8, 10, 8)
         tools.setLayout(head)
         self.layout.addWidget(tools)
         self.layout.addWidget(host, 1)

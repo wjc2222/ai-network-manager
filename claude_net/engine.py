@@ -32,6 +32,8 @@ SUBSCRIPTION = "Subscription"
 # Show unexpected routes in diagnostics too, but never generate a DIRECT route.
 _VISIBLE_PROXIES = (EXIT, FRONT, SUBSCRIPTION, "REJECT", "DIRECT", "GLOBAL")
 _PROBES = (("api.ipify.org", "/"), ("checkip.amazonaws.com", "/"))
+_DISCOVERY = object()
+DELAY_HOST = "www.gstatic.com"
 _DOH = "https://1.1.1.1/dns-query"
 
 
@@ -503,15 +505,33 @@ def _public_ipv4(value):
 
 class Engine:
     """Owns exactly one supervised, stdin-configured core and its transient empty home."""
+    @classmethod
+    def _for_delay(cls,core_path,node):
+        """The short-lived loopback listener must never provide general proxy access."""
+        core = cls(core_path,node,None,"",route="subscription")
+        core._cfg["rules"][-1:]=[f"AND,((DOMAIN,{DELAY_HOST}),(DST-PORT,443)),{SUBSCRIPTION}", "MATCH,REJECT"]
+        return core
+
+    @classmethod
+    def _for_discovery(cls,core_path,front,residential,blocked=(),*,route):
+        """One-shot residential check. Never hand this listener to an application."""
+        if route not in ("chain","residential"):
+            raise EngineError("检测出口需要家宽线路。")
+        return cls(core_path,front,residential,_DISCOVERY,blocked,route=route)
+
     def __init__(self,core_path,front,residential,expected_ip,blocked=(),*,route="chain"):
         try:
             self._core=find_core()
             if Path(core_path).absolute()!=self._core:
                 raise EngineError("拒绝使用安装目录外的代理内核。")
-            self._expected=None if route=="subscription" and expected_ip=="" else _public_ipv4(expected_ip)
+            discover=expected_ip is _DISCOVERY and route in ("chain","residential")
+            self._expected=None if discover or (route=="subscription" and expected_ip=="") else _public_ipv4(expected_ip)
         except (ValueError,TypeError,OSError):
             raise EngineError("内核路径或预期公网 IPv4 地址无效。") from None
         self._cfg=_config(front,residential,0,blocked,route=route)
+        if discover:
+            # Even another local client cannot reuse the unpinned port for general traffic.
+            self._cfg["rules"][-1:]=[f"AND,((DOMAIN,{host}),(DST-PORT,443)),{EXIT}" for host,_ in _PROBES]+["MATCH,REJECT"]
         self.port=0; self._proc=None; self._job=None; self._home=None
         self._control=0; self._secret=None
         self._stopping=False
@@ -633,7 +653,7 @@ class Engine:
             except ValueError:
                 raise EngineError("未测得有效的公网 IPv4 出口。") from None
             if self._expected is None:
-                # Subscription-only first use. Never clear this on stop/start,
+                # Subscription first use or one-shot discovery. Never clear this on stop/start,
                 # or a reconnect of this Engine could silently change identity.
                 self._expected=observed
             elif observed != self._expected:

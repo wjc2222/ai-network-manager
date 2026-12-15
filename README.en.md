@@ -1,14 +1,18 @@
 # AI Network Manager
 
-[简体中文](README.md) · Original 0.2.0 release files · `AI-Network-Manager-0.18.0-Windows-x64.msi` · `AI-Network-Manager-0.18.0-Windows-x64.zip`
+[简体中文](README.md) · Original 0.2.0 release files · `AI-Network-Manager-0.20.1-Windows-x64.msi` · `AI-Network-Manager-0.20.1-Windows-x64.zip` · `AI-Network-Manager-0.20.1-source.zip` · `SHA256SUMS-0.20.1.txt`
 
-Windows app 0.18.0 bundles an independent copy of Mihomo 1.19.33. Quit any older instance. Uninstall the original MSI before installing a rebuilt MSI, or extract the entire ZIP. Then open AI 网络管理. Clash Verge is optional. Bring your own subscription or residential proxy. Web workspaces need Edge or Chrome.
+**Windows 0.20.1** was added to the original 0.2.0 release. The original tag and its automatic source archives correspond to Windows 0.18.0.
 
-In **Clash 配置**, import a YAML file or an HTTPS subscription. If the provider is directly reachable and there is no local HTTP proxy, select **仅本次直接下载** for this download only. The system resolves the hostname and the provider sees the network's public IP. Proxy failures never trigger direct downloads.
+The app bundles an independent copy of Mihomo 1.19.33. Quit any older instance. Uninstall the original MSI before installing a rebuilt MSI, or extract the entire ZIP. Then open AI 网络管理. The MSI adds desktop and Start menu shortcuts for the current user. Portable users can create a desktop shortcut in Settings. Clash Verge is optional. Bring your own subscription or residential proxy. Web workspaces need Edge or Chrome.
+
+The manager automatically reads cached Clash Verge profiles locally and displays all subscription entries in order. Select an unsupported node to see the reason. Use **测全部订阅** while stopped to test HTTPS latency through the subscription nodes. For an unknown residential IPv4 exit, use **检测出口** and confirm the matching results from both services. The native ChatGPT launcher stays disabled until its profile and network isolation can be verified.
+
+In **网络配置 → Clash 订阅**, import a YAML file or an HTTPS subscription. If the provider is directly reachable and there is no local HTTP proxy, select **仅本次直接下载** for this download only. The system resolves the hostname and the provider sees the network's public IP. Proxy failures never trigger direct downloads.
 
 Keep separate profiles and routes for Claude, Gemini, ChatGPT and Google Antigravity. Pick an account, check its public IPv4 address, then launch the appropriate client. The interface is in Simplified Chinese.
 
-![Account cards with sample profiles and routes](docs/images/accounts.png)
+![Account cards with sample profiles and routes](claude_net/guide_images/accounts.png)
 
 ## What it manages
 
@@ -31,7 +35,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -B main.py
 ```
 
-Use **Clash 配置** to import a subscription if needed. Under **账号总览**, add an account and select its route. Choose **核验出口** to check the address. Open the desired app from **保护**, sign in directly with the provider and confirm the identity in the actual client. Save work before switching profiles. Choose **停止线路** to stop the route or **完全退出** in the tray to quit.
+Choose **概览 → 开始配置** for your first profile or **账号管理 → 添加账号** for another one. Select an app and a route, enter the details and review them. **仅保存** saves without launching. **保存并验证后打开** checks the exit before opening the selected app. Sign in through the provider and confirm the identity in the client. **使用教程** contains offline illustrated instructions. Save work before switching profiles. Choose **停止线路** to stop the route or **完全退出** in the tray to quit.
 
 To run the tests with Node.js installed and build a Windows folder, ZIP and per-user MSI, use these commands in the repository root. Pick a new output directory for each build.
 

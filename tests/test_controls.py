@@ -83,7 +83,8 @@ class Controls(unittest.TestCase):
         n=dict(type="http",name="Hidden",server="sample.net",port=443)
         s=dict(id="sub",name="sample",nodes=[n,dict(n,name="Alias")])
         form=AccountForm(self.host,dict(subscriptions=[s]))
-        self.assertEqual(form.front.count(),2)
+        self.assertEqual(form.front.count(),3)
+        self.assertEqual(form.front.itemText(2),"节点 02")
         self.assertEqual(form.front.itemText(1),"节点 01")
         for elem in (form.ip,form.server,form.user,form.secret):
             elem.setText("example")

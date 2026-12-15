@@ -101,6 +101,8 @@ def positions(window):
 
 def open_window(state):
     window = MainWindow(SampleStore(state))
+    if state.get("accounts"):
+        window.goto(7)  # Directory fixtures intentionally exercise the account module.
     window.setAttribute(Qt.WA_ShowWithoutActivating, True)
     window.show()
     settle()

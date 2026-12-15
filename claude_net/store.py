@@ -376,7 +376,28 @@ def _node(d):
     return out
 
 
-def parse_subscription_report(raw_bytes: bytes) -> tuple[list[dict], dict[str, int]]:
+def _catalog_label(item, ordinal):
+    # No YAML construction for display-only rows. Only copy plain labels,
+    # never preserve arbitrary fields, proxy parameters, raw errors, or links.
+    safe = {"name": f"未命名节点 {ordinal}", "type": "未知"}
+    if isinstance(item, MappingNode):
+        for k, value in item.value:
+            if not isinstance(k, ScalarNode) or k.value not in safe or not isinstance(value, ScalarNode):
+                continue
+            try:
+                text = _s(value.value, 256).strip()
+            except ValueError:
+                continue
+            if k.value == "type":
+                if re.fullmatch(r"[A-Za-z0-9_+-]{1,24}", text):
+                    safe["type"] = text.lower()
+            elif (text and "://" not in text and not re.search(r"(?i)(?:password|token|secret|uuid)=|\S+:\S+@", text)):
+                from .model import node_label
+                safe["name"] = node_label(text, safe["name"])
+    return safe
+
+
+def parse_subscription_report(raw_bytes: bytes, *, catalog=None) -> tuple[list[dict], dict[str, int]]:
     """Return imported nodes plus aggregate, non-sensitive skip counts. No network IO."""
     if not isinstance(raw_bytes, bytes) or not 0 < len(raw_bytes) <= MAX_SUBSCRIPTION:
         raise ValueError("订阅为空或超过 3 MiB 限制。")
@@ -389,26 +410,38 @@ def parse_subscription_report(raw_bytes: bytes) -> tuple[list[dict], dict[str, i
                 or seqs[0].tag != _TAG + "seq" or len(seqs[0].value) > 4096):
             raise ValueError()
         nodes, counts, reasons, budget = {}, Counter(), Counter(), [160000]
-        for item in seqs[0].value:
+        ordered = []
+        for number, item in enumerate(seqs[0].value, 1):
             if budget[0] < 0:
                 raise ValueError()
             try:
                 n = _node(_simple_mapping(item, budget))
-            except _Skipped as skip:
-                reasons[str(skip)] += 1
-                continue
-            except (TypeError, ValueError):
-                reasons["节点字段或认证格式无效"] += 1
+            except (TypeError, ValueError) as exc:
+                reason = str(exc) if isinstance(exc, _Skipped) else "节点字段或认证格式无效"
+                reasons[reason] += 1
+                if catalog is not None:
+                    ordered.append(dict(_catalog_label(item, number), unavailable=reason))
                 continue
             key = unicodedata.normalize("NFKC", n["name"]).casefold()
             counts[key] += 1
             nodes[key] = n
+            if catalog is not None:
+                ordered.append(dict(name=n["name"], type=n["type"], key=key))
         if budget[0] < 0:
             raise ValueError()
         result = [node for name, node in nodes.items() if counts[name] == 1]
         duplicate_count = sum(c for c in counts.values() if c > 1)
         if duplicate_count:
             reasons["名称重复"] = duplicate_count
+        if catalog is not None:
+            indices = {k: i for i, k in enumerate(k for k in nodes if counts[k] == 1)}
+            for entry in ordered:
+                key = entry.pop("key", None)
+                if key in indices:
+                    entry["index"] = indices[key]
+                elif key is not None:
+                    entry["unavailable"] = "名称重复"
+            catalog.extend(ordered)
         return result, dict(reasons)
     except (yaml.YAMLError, ValueError, UnicodeError, RecursionError):
         raise ValueError("无法导入。请提供含有受支持、名称唯一、安全节点的 UTF-8 Clash YAML。") from None

@@ -20,6 +20,7 @@ from claude_net import APP_NAME, APP_STEM, __version__
 UPGRADE_CODE = "{51B8037F-908E-4864-B5C9-8DC04C04AD50}"
 INSTALLER_KEY = r"Software\AI Network Manager\AINetInstaller"
 EXE = APP_STEM + ".exe"
+ICON = "brand.ico"
 
 
 def guid(name):
@@ -65,7 +66,7 @@ def metadata(db):
         ("ProductName", APP_NAME), ("ProductVersion", __version__),
         ("Manufacturer", "wjc2222"), ("ProductLanguage", "2052"),
         ("SecureCustomProperties", "OLDERPRODUCTS;NEWERPRODUCTS;INSTALLDIR;AINETOWNER"),
-        ("ARPNOMODIFY", "1"), ("DefaultUIFont", "Body"),
+        ("ARPNOMODIFY", "1"), ("ARPPRODUCTICON", ICON), ("DefaultUIFont", "Body"),
         ("MSIDISABLERMRESTART", "1"),
     ])
     add_data(db, "Upgrade", [
@@ -101,13 +102,14 @@ def interface(db):
         ("UserPrograms", "LocalAppDataFolder", "Programs"),
         ("INSTALLDIR", "UserPrograms", "AINETMGR|AI Network Manager"),
         ("ProgramMenuFolder", "TARGETDIR", "."),
+        ("DesktopFolder", "TARGETDIR", "."),
     ])
     for name, action in (("Welcome", "安装"), ("Maintenance", "卸载")):
         dlg = msi.Dialog(db, name, 50, 50, 340, 164, 3, "[ProductName] 安装程序",
                          "Cancel" if name == "Maintenance" else "Go", "Cancel", "Cancel")
         dlg.text("Heading", 16, 14, 310, 24, 3, r"{\Heading}" + action + " [ProductName] [ProductVersion]")
         info = ("将移除下列目录中的程序文件，保留用户数据。" if name == "Maintenance"
-                else "仅为当前用户安装，升级时沿用原安装目录。")
+                else "仅为当前用户安装，创建桌面和开始菜单快捷方式。\r\n升级沿用原目录。")
         dlg.text("Info", 16, 43, 310, 28, 3, info + "请先退出正在运行的程序。")
         dlg.text("Path", 16, 72, 310, 42, 3, "[INSTALLDIR]")
         dlg.line("Line", 0, 120, 340, 1)
@@ -143,6 +145,16 @@ def interface(db):
 
 
 def payload(db, source, work):
+    # Reuse the EXE's exact icon. Standalone builds render it in temporary storage.
+    assets = os.environ.get("AINET_BUILD")
+    if assets:
+        icon_path = Path(assets) / ICON
+    else:
+        from packaging_support import icon
+        icon(work)
+        icon_path = work / ICON
+    add_data(db, "Icon", [(ICON, msi.Binary(str(icon_path)))])
+
     # Cabinet member identifiers are ASCII. Preserve actual long names in MSI.
     cabinet = []
     directories = {Path("."): "INSTALLDIR"}
@@ -168,9 +180,11 @@ def payload(db, source, work):
         files.append((key, parent, key + "|" + entry.name, entry.stat().st_size,
                       None, None, 512, index))
         if relative == Path(EXE):
-            add_data(db, "Shortcut", [("StartMenu", "ProgramMenuFolder", "AINETMGR|" + APP_NAME,
-                                       parent, "[#" + key + "]", None, APP_NAME, None, None, None,
-                                       1, "INSTALLDIR")])
+            add_data(db, "Shortcut", [
+                (name, folder, "AINETMGR|" + APP_NAME, parent, "[#" + key + "]",
+                 None, APP_NAME, None, ICON, 0, 1, "INSTALLDIR")
+                for name, folder in (("StartMenu", "ProgramMenuFolder"), ("Desktop", "DesktopFolder"))
+            ])
     for relative, component in directories.items():
         # Per-user components use an HKCU key path, isolated from application settings.
         identity = guid("directory:" + relative.as_posix().casefold())

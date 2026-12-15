@@ -101,7 +101,7 @@ class LoginReview:
         box.setSpacing(16)
         box.addLayout(row(icon_label("lock", "#4b60bb", 21), label("登录核对", "section"), None))
         facts, lines = card()
-        for title, value in (("管理器账号", account["name"]), ("受管窗口", spec.title),
+        for title, value in (("管理器账号", self.display_owner(account["id"], account["name"]) if getattr(self, "discreet", False) else account["name"]), ("受管窗口", spec.title),
                              ("登录入口", source), ("独立资料目录", binding)):
             field = label(value)
             field.setFixedWidth(284)
