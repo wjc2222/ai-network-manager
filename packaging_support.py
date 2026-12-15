@@ -12,8 +12,31 @@ import zlib
 import zipfile
 
 from claude_net import APP_NAME, APP_STEM, __version__
+from claude_net.bundled_core import MIHOMO_SHA256, MIHOMO_VERSION
+
+
+def verified_binary():
+    core = Path(__file__).resolve().parent / "core" / "mihomo.exe"
+    if not core.is_file() or core.resolve(strict=True) != core or digest(core).hex() != MIHOMO_SHA256:
+        raise RuntimeError("Missing or unrecognized Mihomo. Run python -B scripts/prepare_core.py")
+    return core
+
+
+def check_frozen_core(dest: Path):
+    # PyWin32 creates timezone-aware timestamps in native code, invisible to
+    # import analysis. A source test cannot detect an incomplete frozen app.
+    from PyInstaller.archive.readers import CArchiveReader
+    reader = CArchiveReader(str(dest / f"{APP_STEM}.exe"))
+    modules = reader.open_embedded_archive("PYZ.pyz").toc
+    for name in ("claude_net.bundled_core", "win32timezone", "win32con", "pywintypes"):
+        if name not in modules:
+            raise RuntimeError(f"Missing frozen core dependency: {name}")
+    if not (dest / "_internal" / "win32" / "win32file.pyd").is_file():
+        raise RuntimeError("Missing win32file.pyd")
+
 
 def check_environment():
+    verified_binary()
     lock = Path(__file__).resolve().parent / "windows_build" / "requirements.lock"
     for line in lock.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -127,6 +150,13 @@ def finish(dest: Path):
     if dest.name != APP_STEM or not (dest / f"{APP_STEM}.exe").is_file() or not (dest / "_internal").is_dir():
         raise RuntimeError("Missing PyInstaller onedir output")
     check_webengine(dest)
+    check_frozen_core(dest)
+    # Never import the user's external installation, subscriptions or state.
+    binary = dest / "core" / "mihomo.exe"
+    binary.parent.mkdir()
+    shutil.copyfile(verified_binary(), binary)
+    if digest(binary).hex() != MIHOMO_SHA256:
+        raise RuntimeError("Bundled Mihomo SHA-256 mismatch")
     # The independent-browser edition never distributes unpacked extensions.
     if any(dest.rglob("manifest.json")) or any(dest.rglob("*.crx")):
         raise RuntimeError("Unexpected browser extension in extension-free release")
@@ -181,7 +211,15 @@ PyInstaller {metadata.version('PyInstaller')} 引导程序    PyInstaller-LICENS
 zlib {zlib.ZLIB_RUNTIME_VERSION}    zlib-LICENSE.txt
 Microsoft C/C++ 与通用 C 运行库由 Microsoft 提供，适用相应的再发行条款。
 
-受管 AI 桌面应用、Clash Verge 和 Mihomo 需另行安装，均未随本程序分发。
+内置 Mihomo {MIHOMO_VERSION}（Windows amd64 v2），来自 MetaCubeX/mihomo，作为独立进程运行。
+保留上游可执行文件原始内容。版权归 Mihomo 及其贡献者。许可见 licenses/Mihomo-LICENSE.txt。
+Go 和内核依赖的版权、许可与其他声明见 licenses/Mihomo-dependencies.txt。
+SHA-256  {MIHOMO_SHA256}
+对应源码与构建说明见 THIRD_PARTY_NOTICES.md 和本版本发布页。
+https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/mihomo-{MIHOMO_VERSION}-source.zip
+https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/mihomo-{MIHOMO_VERSION}-vendor.tar.gz
+
+Clash Verge 为可选外部工具。受管 AI 桌面应用、Chrome 和 Edge 需按使用需求另行安装。
 各产品名称及商标归其权利人所有。{APP_NAME} 是独立工具，与相关厂商无隶属关系。
 """
     (dest / "第三方许可说明.txt").write_text(text, encoding="utf-8-sig", newline="\r\n")
@@ -192,6 +230,12 @@ Microsoft C/C++ 与通用 C 运行库由 Microsoft 提供，适用相应的再�
     if not (license_dir / "Qt-third-party.txt").is_file() or not (
             license_dir / "Qt-WebEngine-third-party.txt").is_file():
         raise RuntimeError("Missing Qt third-party notices")
+    if not all((license_dir / name).is_file() for name in ("Mihomo-LICENSE.txt", "Mihomo-dependencies.txt")):
+        raise RuntimeError("Missing Mihomo license")
+    if {p.relative_to(dest).as_posix() for p in dest.rglob("*.exe")} != {
+        f"{APP_STEM}.exe", "core/mihomo.exe", "_internal/PySide6/QtWebEngineProcess.exe"
+    }:
+        raise RuntimeError("Unexpected executable in the release")
 
 
 if __name__ == "__main__":

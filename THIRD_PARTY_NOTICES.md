@@ -14,6 +14,15 @@ Windows 构建动态加载未经本项目修改的 Qt 6.10.2、PySide6 Essential
 
 [打包脚本](packaging_support.py)生成的 `第三方许可说明.txt` 列出构建时的组件版本。`licenses` 目录包含 CPython、PyYAML、psutil、pywin32、PyInstaller 引导程序及其例外声明，并包含 [LibYAML](windows_build/licenses/libyaml-LICENSE.txt)、[OpenSSL](windows_build/licenses/OpenSSL-LICENSE.txt) 和 [zlib](windows_build/licenses/zlib-LICENSE.txt) 等许可文本。Microsoft 运行库适用其自身的再发行条款。分发构建时请保留相关声明和许可，并核对所用版本的源码获取方式及再发行条件。
 
+## 随包的 Mihomo
+
+Windows 安装包及免安装 ZIP 含独立运行的 Mihomo 1.19.33。版权归 Mihomo 及其贡献者，保留 [上游 GPL 第 3 版许可](windows_build/licenses/Mihomo-LICENSE.txt) 和 [Go 与依赖组件声明](windows_build/licenses/Mihomo-dependencies.txt)。本项目将文件改名为 `core/mihomo.exe`，未修改程序内容。此组件不适用本项目的 MIT 许可。
+
+- [上游发布包](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.33/mihomo-windows-amd64-v2-v1.19.33.zip) 的 SHA-256 为 `e997417c2d50c45c314448e4749c52b912323f493f2580e475af7f9bda3dbf64`。
+- 解压后的可执行文件 SHA-256 为 `0b4c7353057a78de8a09db445351aadec7d72a4f48adc7d99691f3c5ff74d3da`。
+- [下载本版对应源码](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/mihomo-1.19.33-source.zip)，对应 [MetaCubeX/mihomo 提交 3f27ef3](https://github.com/MetaCubeX/mihomo/tree/3f27ef39f8c96bbfbc8b0b9bb10f5c9ef60149d8)。源码包包含依赖清单 `go.mod`、`go.sum` 和构建脚本。Windows 目标是 `windows-amd64-v2`，构建选项见 `Makefile` 和 `.github/workflows/build.yml`。
+- [下载该版本的依赖源码与各组件许可](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/mihomo-1.19.33-vendor.tar.gz)。这是上游同一版本的 `vendor.tar.gz`，解压至内核源码根目录后得到 `vendor` 目录。
+
 ## 外部软件与服务
 
-Clash Verge、Mihomo、Chrome、Edge、Claude、Antigravity 需按所用功能另行安装。项目不分发它们的程序、订阅、账号或系统字体。各产品名称、图标和商标归其权利人所有，仅用于识别相应服务。本项目独立开发，未获这些厂商背书。第三方网站与推荐入口见[隐私说明](docs/privacy.md)。
+Clash Verge 仅在读取其已有订阅时可选。Chrome、Edge、Claude、Antigravity 需按所用功能另行安装。项目不分发这些外部应用、订阅、账号或系统字体。各产品名称、图标和商标归其权利人所有，仅用于识别相应服务。本项目独立开发，未获这些厂商背书。第三方网站与推荐入口见[隐私说明](docs/privacy.md)。

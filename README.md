@@ -2,7 +2,9 @@
 
 **给每个 AI 账号分配独立的工作区和网络线路，启动前先核对实际出口。**
 
-开源版 0.1.0 · Windows 应用 0.17.0 · Python 3.11 · PySide6 · [MIT](LICENSE) · [English](README.en.md)
+[English](README.en.md) · 原系列 0.2.0 发行文件 · `AI-Network-Manager-0.18.0-Windows-x64.msi` · `AI-Network-Manager-0.18.0-Windows-x64.zip`
+
+Windows 应用 0.18.0 已内置 Mihomo 1.19.33，无需安装 Clash Verge。请自行准备订阅或家宽代理。网页入口需要 Chrome 或 Edge。
 
 [快速开始](#快速开始) · [使用指南](docs/guide.md) · [隐私与联网范围](docs/privacy.md) · [参与开发](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
 
@@ -37,22 +39,9 @@
 
 ## 快速开始
 
-准备 Windows 11 x64、CPython 3.11.9 x64 和 PowerShell 7。使用受管线路还需单独安装 Clash Verge 或 Clash Verge Rev，稳定版内核 `verge-mihomo.exe` 应在系统 `Program Files` 下的对应安装目录。网页入口需要 Chrome 或 Edge。
+在 Windows 11 x64 上，先退出旧版。使用重新构建的 MSI 时，请先卸载原版 MSI，再运行新安装包 并从开始菜单打开「AI 网络管理」。使用免安装版时，将 ZIP 完整解压到新的本地目录，运行 `AI网络管理.exe`。两种方式都保留当前 Windows 用户的原有账号档案。
 
-在 PowerShell 7 中执行以下命令。
-
-```powershell
-git clone https://github.com/wjc2222/ai-network-manager.git
-Set-Location .\ai-network-manager
-git switch --detach (Read-Host "请粘贴本历史版本的完整提交号")
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r .\windows_build\requirements.lock
-.\.venv\Scripts\python.exe -B main.py
-```
-
-也可以从本次提交的代码页下载源码 ZIP，解压进入项目目录后从创建虚拟环境那一行开始。
-
-1. 第一条线路需要订阅时，在「网络工具 → Clash 配置」中导入。家宽免前置可跳过这步。
+1. 在「网络工具 → Clash 配置」中导入本地 YAML、HTTPS 订阅链接或已有的 Clash Verge 订阅。没有本机代理且订阅网站可直连时，勾选「仅本次直接下载」。这会使用系统域名解析，订阅服务商可见本机出口 IP。家宽免前置可跳过这步。
 2. 在「账号总览」添加账号，选择默认应用及线路。需要家宽时填写代理协议、接入资料和服务商确认的固定出口 IPv4。代理地址和公网出口可能不同。
 3. 点击「核验出口」核对结果，再到「保护」打开对应工作区。切换账号或停止前先保存工作。
 4. 使用完毕选择「停止线路」或从托盘「完全退出」。在线时点击窗口关闭按钮可能只是收起到托盘。
@@ -69,7 +58,19 @@ py -3.11 -m venv .venv
 
 ## 构建与贡献
 
-运行测试还需要 Node.js。构建输出为完整的 Windows 目录及 ZIP，请保留 `_internal`、许可文件和停止脚本。再次构建时指定新的输出目录。
+源码运行和构建使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。测试还需要 Node.js。在 PowerShell 7 中执行下列命令。
+
+```powershell
+git clone https://github.com/wjc2222/ai-network-manager.git
+Set-Location .\ai-network-manager
+git switch --detach (Read-Host "请粘贴本历史版本的完整提交号")
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\windows_build\requirements.lock
+.\.venv\Scripts\python.exe -B .\scripts\prepare_core.py
+.\.venv\Scripts\python.exe -B main.py
+```
+
+准备脚本会从上游下载并校验锁定版本。离线时给脚本传入 `--archive` 和[原始发布 ZIP](THIRD_PARTY_NOTICES.md#随包的-mihomo) 的路径。内核不提交到 Git。仅源码运行且未准备内核时，可使用系统默认安装目录下的稳定版 Verge 内核。构建要求项目内核通过校验，输出完整目录、免安装 ZIP 和当前用户 MSI。再次构建时指定新的输出目录。
 
 ```powershell
 .\scripts\check.ps1 -Python .\.venv\Scripts\python.exe

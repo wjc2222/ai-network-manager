@@ -1,11 +1,11 @@
 from html import escape
 from PySide6.QtCore import Qt, QSignalBlocker
 from pathlib import Path
-from PySide6.QtWidgets import (QDialog,QFormLayout,QLineEdit,QSpinBox,
+from PySide6.QtWidgets import (QCheckBox,QDialog,QFormLayout,QLineEdit,QSpinBox,
     QWidget,QFileDialog,QHBoxLayout,QInputDialog)
 from .model import (ROUTE_LABELS, make_account, clean_label, fingerprint, verge_profiles,
                     parse_residential_line, node_alias, node_label, validate_fixed_route)
-from .theme import Choice, button, icon
+from .theme import Choice, button, icon, label
 from .dialog_shell import DialogShell, form_section
 from .targets import TARGETS, WEB_BROWSERS
 
@@ -31,7 +31,30 @@ class Form(QDialog):
         self.error.setText(str(e));self.error.show()
 
 
-class SubForm(Form):
+class DownloadForm(Form):
+    def add_download_option(self):
+        self.direct=QCheckBox("仅本次直接下载（跳过本机代理）")
+        self.direct.setObjectName("directDownload")
+        self.hint=label("默认使用本机 HTTP 代理，失败时不会自动直连。\n"
+                        "直连时，系统会解析订阅域名，订阅服务商可见本机出口 IP。","sub")
+        self.hint.setObjectName("dialogHint")
+        self.hint.setWordWrap(True)
+        self.direct.setAccessibleDescription(self.hint.text())
+        self.form.addRow("下载",self.direct)
+        self.form.addRow(self.hint)
+
+
+class RefreshForm(DownloadForm):
+    def __init__(self,parent,name):
+        super().__init__(parent,"刷新订阅","refresh")
+        self.shell.add_owner(safe_alias(name,"远程订阅"))
+        self.add_download_option()
+        self.actions("刷新")
+    def submit(self):
+        self.accept()
+
+
+class SubForm(DownloadForm):
     def __init__(self,parent):
         super().__init__(parent,"导入订阅","layers")
         self.source=Choice();self.source.addItems(["Clash Verge 已有订阅","订阅链接","本地 YAML"])
@@ -44,6 +67,7 @@ class SubForm(Form):
         self.file=QLineEdit();self.file.setReadOnly(True)
         self.filebox=QWidget();r=QHBoxLayout(self.filebox);r.setContentsMargins(0,0,0,0);r.addWidget(self.file);r.addWidget(button("选择文件",fn=self.pick))
         self.form.addRow("来源",self.source);self.form.addRow("本机订阅",self.verge);self.form.addRow("链接",self.url);self.form.addRow("文件",self.filebox);self.form.addRow("名称",self.name)
+        self.add_download_option()
         self.source.currentIndexChanged.connect(self.changed)
         self.verge.currentIndexChanged.connect(self.suggest)
         if not entries:self.source.setCurrentIndex(1)
@@ -53,8 +77,11 @@ class SubForm(Form):
     def changed(self,*_):
         i=self.source.currentIndex()
         for j,w in enumerate([self.verge,self.url,self.filebox]):self.form.setRowVisible(w,i==j)
+        for w in (self.direct,self.hint):self.form.setRowVisible(w,i==1)
+        self.direct.setChecked(False)
         self.suggest()
         self.shell.scroll.updateGeometry()
+        if self.isVisible():self.adjustSize()
     def pick(self):
         p,_=QFileDialog.getOpenFileName(self,"选择 Clash YAML","","Clash YAML (*.yaml *.yml);;所有文件 (*)")
         if p:self.file.setText(p);self.name.setText(Path(p).stem)

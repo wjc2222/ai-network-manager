@@ -197,7 +197,7 @@ def _ip(addr):
     p = ipaddress.ip_address(addr)
     if not p.is_global or p.is_multicast or p.is_reserved or p.is_unspecified or p.is_link_local:
         raise ValueError()
-    if p.version == 6 and (p not in ipaddress.IPv6Network("2000::/3") or p.sixtofour or p.teredo):
+    if p.version == 6 and (p.scope_id or p not in ipaddress.IPv6Network("2000::/3") or p.sixtofour or p.teredo):
         raise ValueError()
     return str(p)
 
@@ -439,7 +439,7 @@ def _proxy_address(explicit):
                     raise ValueError()
             explicit = value if "://" in value else "http://" + value
         except (ValueError, OSError, TypeError):
-            raise ValueError("系统没有可用的本机 HTTP 代理。请选择本地 YAML 或指定回环代理。") from None
+            raise ValueError("系统没有可用的本机 HTTP 代理。可勾选「仅本次直接下载」或导入本地 YAML。") from None
     try:
         p = urlsplit(explicit)
         address = "127.0.0.1" if p.hostname == "localhost" else str(ipaddress.ip_address(p.hostname))
@@ -482,15 +482,58 @@ def _subscription_expiry(header):
     return _subscription_metadata(header).get("expiry")
 
 
+def _direct_addresses(host, port, deadline):
+    # getaddrinfo has no timeout. A late lookup can never initiate a connection.
+    answers = []
+    def resolve():
+        try:
+            answers.extend(socket.getaddrinfo(host, port, type=socket.SOCK_STREAM))
+        except OSError:
+            pass
+
+    worker = threading.Thread(target=resolve, daemon=True)
+    worker.start()
+    worker.join(max(0, deadline - time.monotonic()))
+    if worker.is_alive() or not answers:
+        raise ValueError()
+    # Reject mixed public/private answers before opening any socket.
+    return tuple(dict.fromkeys(_ip(answer[4][0]) for answer in answers))
+
+
+def _direct_socket(addresses, port, deadline):
+    # Try another validated address only before a TCP connection is established.
+    # TLS errors and HTTP responses never result in another request.
+    for index, address in enumerate(addresses):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        family = socket.AF_INET6 if ":" in address else socket.AF_INET
+        raw = None
+        try:
+            raw = socket.socket(family, socket.SOCK_STREAM)
+            raw.settimeout(min(4 if index+1 < len(addresses) else 8, remaining))
+            raw.connect((address, port))
+        except OSError:
+            if raw is not None:
+                raw.close()
+            continue
+        return raw
+    raise ValueError()
+
+
 def _https_get(proxy, target_ip, tls_name, port, path, limit, deadline, accept, *, metadata=None):
-    # CONNECT uses a verified public literal. The original hostname remains the TLS identity.
+    # Both transports use a verified public literal. Preserve the original TLS identity.
     # A deadline forcibly unblocks even a peer slowly streaming CONNECT/HTTP headers.
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise ValueError()
     conn = http.client.HTTPConnection(tls_name, port, timeout=min(8, remaining))
     conn.auto_open = 0  # A closed proxy tunnel must never trigger a direct reconnect.
-    raw = socket.create_connection(proxy, timeout=min(8, remaining))
+    if proxy is None:
+        addresses = (target_ip,) if isinstance(target_ip, str) else target_ip
+        raw = _direct_socket(addresses, port, deadline)
+    else:
+        raw = socket.create_connection(proxy, timeout=min(8, remaining))
     active = [raw]
     def interrupt():
         try:
@@ -501,20 +544,25 @@ def _https_get(proxy, target_ip, tls_name, port, path, limit, deadline, accept, 
     timer.daemon = True
     timer.start()
     try:
-        literal = f"[{target_ip}]" if ":" in target_ip else target_ip
-        hostport = f"{literal}:{port}"
-        raw.sendall(f"CONNECT {hostport} HTTP/1.1\r\nHost: {hostport}\r\n\r\n".encode("ascii"))
-        response = http.client.HTTPResponse(raw, method="CONNECT")
-        try:
-            response.begin()
-            if response.status != 200:
-                raise ValueError()
-        finally:
-            response.close()
+        if proxy is None:
+            raw.settimeout(min(8, max(.01, deadline - time.monotonic())))
+        else:
+            literal = f"[{target_ip}]" if ":" in target_ip else target_ip
+            hostport = f"{literal}:{port}"
+            raw.sendall(f"CONNECT {hostport} HTTP/1.1\r\nHost: {hostport}\r\n\r\n".encode("ascii"))
+            response = http.client.HTTPResponse(raw, method="CONNECT")
+            try:
+                response.begin()
+                if response.status != 200:
+                    raise ValueError()
+            finally:
+                response.close()
         wrapped = ssl.create_default_context().wrap_socket(raw, server_hostname=tls_name,
                                                             do_handshake_on_connect=False)
         active[0] = wrapped
         conn.sock = wrapped
+        if time.monotonic() >= deadline:
+            raise ValueError()
         wrapped.do_handshake()
         conn.request("GET", path, headers={"Accept": accept, "Accept-Encoding": "identity",
                      "User-Agent": "Clash/AI-Network-Manager", "Connection": "close"})
@@ -525,7 +573,8 @@ def _https_get(proxy, target_ip, tls_name, port, path, limit, deadline, accept, 
             if size is not None and (not size.isdecimal() or int(size) > limit):
                 raise ValueError()
             body = res.read(limit + 1)
-            if not body or len(body) > limit or (size is not None and len(body) != int(size)):
+            if (not body or len(body) > limit or (size is not None and len(body) != int(size))
+                    or time.monotonic() >= deadline):
                 raise ValueError()
             if metadata is not None:
                 metadata.update(_subscription_metadata(res.getheader("Subscription-Userinfo")))
@@ -543,6 +592,8 @@ def _subscription_target(url):
     p = urlsplit(url)
     if p.scheme != "https" or p.username is not None or p.password is not None or p.fragment or not p.hostname:
         raise ValueError()
+    if "[" in p.netloc and not re.fullmatch(r"\[[0-9a-fA-F:.]+\](?::[0-9]+)?", p.netloc):
+        raise ValueError()
     host = _host(p.hostname)
     port = p.port if p.port is not None else 443
     if not 1 <= port <= 65535:
@@ -550,25 +601,32 @@ def _subscription_target(url):
     return p, host, port
 
 
-def fetch_subscription(url, proxy=None, *, metadata=None) -> bytes:
-    """Fetch HTTPS through an explicit/current local HTTP proxy only. No redirects.
+def fetch_subscription(url, proxy=None, *, metadata=None, direct=False) -> bytes:
+    """Fetch HTTPS through a local HTTP proxy unless explicitly direct for this call.
 
-    For a hostname, query Cloudflare DoH over the same proxy, then pin a public
-    answer for CONNECT. The resolver receives the hostname, never the URL/token.
-    Imported node hostnames are syntax-checked offline; DNS answers can change.
+    Resolve with Cloudflare DoH through that proxy, or the system resolver for
+    a direct request. Pin a public IP. Never redirect or switch transports.
     """
     if metadata is not None:
         for key in ("expiry", "used_bytes", "total_bytes"):
             metadata.pop(key, None)
-    local = _proxy_address(proxy)
+    if type(direct) is not bool or (direct and proxy is not None):
+        raise ValueError("请仅选择一种订阅下载方式。")
+    local = None if direct else _proxy_address(proxy)
+    if not direct and local is None:
+        raise ValueError("系统没有可用的本机 HTTP 代理。")
     try:
         p, host, port = _subscription_target(url)
         path = quote(p.path or "/", safe="/:@!$&'()*+,;=-._~%") + (
             "?" + quote(p.query, safe="/?:@!$&'()*+,;=-._~%") if p.query else "")
         deadline = time.monotonic() + 20
         try:
-            ipaddress.ip_address(host)
+            target_ip = str(ipaddress.ip_address(host))
         except ValueError:
+            target_ip = None
+        if target_ip is None and direct:
+            target_ip = _direct_addresses(host, port, deadline)
+        elif target_ip is None:
             addrs = []
             for qtype, rr in (("A", 1), ("AAAA", 28)):
                 payload = _https_get(local, "1.1.1.1", "cloudflare-dns.com", 443,
@@ -584,9 +642,10 @@ def fetch_subscription(url, proxy=None, *, metadata=None) -> bytes:
                     break
             if not addrs:
                 raise ValueError()
-        else:
-            addrs = [host]
-        return _https_get(local, addrs[0], host, port, path, MAX_SUBSCRIPTION, deadline,
+            target_ip = addrs[0]
+        return _https_get(local, target_ip, host, port, path, MAX_SUBSCRIPTION, deadline,
                           "text/yaml, application/yaml, text/plain, */*", metadata=metadata)
     except (ValueError, OSError, http.client.HTTPException, KeyError, TypeError, AttributeError, OverflowError):
+        if direct:
+            raise ValueError("订阅直连下载失败。请检查 HTTPS 地址及其可达性，或导入本地 YAML。") from None
         raise ValueError("订阅下载失败。请检查本机代理、HTTPS 地址及其可达性，或导入本地 YAML。") from None

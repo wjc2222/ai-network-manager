@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import atexit
+from contextlib import contextmanager, ExitStack
 import ctypes
 from ctypes import wintypes as wt
 import http.client
@@ -13,12 +14,16 @@ import re
 import secrets
 import socket
 import ssl
+import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import uuid
+
+from . import bundled_core
 
 
 FRONT = "Front"
@@ -45,10 +50,8 @@ class EngineStopError(EngineError):
     """Keep this instance and retry stop() before starting a new core."""
 
 
-def find_core() -> Path:
-    """Only use the installed stable Verge core under the machine's Program Files."""
-    if os.name != "nt":
-        raise EngineError("当前版本仅支持 Windows 上已安装的 Clash Verge。")
+def _verge_core() -> Path:
+    """Source checkout compatibility only."""
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
@@ -61,7 +64,51 @@ def find_core() -> Path:
                 return exe
     except (OSError, ValueError):
         pass
-    raise EngineError("未找到系统 Program Files 下的 Clash Verge 稳定版内核。")
+    raise EngineError("未找到 core/mihomo.exe 或系统 Program Files 下的 Clash Verge 稳定版内核。")
+
+
+def _select_core():
+    if os.name != "nt":
+        raise EngineError("当前版本仅支持 Windows。")
+    frozen = getattr(sys, "frozen", False)
+    base = Path(sys.executable).parent if frozen else Path(__file__).parents[1]
+    path = base / "core" / "mihomo.exe"
+    try:
+        for part in (path.parent, path):
+            if part.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise EngineError("内置 Mihomo 内核路径发生重定向，已拒绝使用。")
+    except FileNotFoundError:
+        if not frozen:
+            return _verge_core(), False
+        raise EngineError("缺少内置内核 core/mihomo.exe，" + bundled_core.REPAIR) from None
+    except OSError:
+        raise EngineError("无法读取内置 Mihomo 内核，请检查文件和权限。") from None
+    return path, True
+
+
+@contextmanager
+def verified_core(expected=None, *, for_owner=False):
+    """Hold the validated executable and its path through CreateProcess."""
+    path, bundled = _select_core()
+    if expected is not None and path != expected:
+        raise EngineError("代理内核路径已变化，请重新验证线路。")
+    with ExitStack() as stack:
+        try:
+            bundled_core.pin(stack, path, bundled=bundled, for_owner=for_owner)
+        except bundled_core.CoreError as error:
+            raise EngineError(str(error)) from None
+        yield path
+
+
+def find_core(*, for_owner=False) -> Path:
+    with verified_core(for_owner=for_owner) as path:
+        return path
+
+
+def core_label() -> str:
+    if find_core().name == "mihomo.exe":
+        return f"内置 Mihomo {bundled_core.MIHOMO_VERSION}"
+    return "外部 Clash Verge 内核"
 
 
 def _str(value, *, empty=False, limit=4096):
@@ -459,7 +506,7 @@ class Engine:
     def __init__(self,core_path,front,residential,expected_ip,blocked=(),*,route="chain"):
         try:
             self._core=find_core()
-            if Path(core_path).resolve(strict=True)!=self._core:
+            if Path(core_path).absolute()!=self._core:
                 raise EngineError("拒绝使用安装目录外的代理内核。")
             self._expected=None if route=="subscription" and expected_ip=="" else _public_ipv4(expected_ip)
         except (ValueError,TypeError,OSError):
@@ -493,9 +540,10 @@ class Engine:
                 # No inherited proxy/Go/Mihomo/debug options. Do not expose profiles in argv or logs.
                 env={k:v for k,v in os.environ.items() if k.upper() in
                      {"SYSTEMROOT","WINDIR","TEMP","TMP","SYSTEMDRIVE","TZ"}}
-                self._proc=subprocess.Popen([str(self._core),"-d",self._home.name,"-f","-"],
-                    stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                    cwd=str(self._core.parent),env=env,creationflags=subprocess.CREATE_NO_WINDOW)
+                with verified_core(self._core) as path:
+                    self._proc=subprocess.Popen([str(path),"-d",self._home.name,"-f","-"],
+                        stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                        cwd=str(path.parent),env=env,creationflags=subprocess.CREATE_NO_WINDOW)
                 self._job.attach(self._proc)
                 with self._proc.stdin as stream:
                     stream.write(json.dumps({**self._cfg,"port":port,

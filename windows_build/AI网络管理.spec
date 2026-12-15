@@ -11,6 +11,8 @@ a = Analysis(
     # Web checks run in a separate invocation of this same executable. Explicit
     # imports keep their Qt helper/resources even when imports move into slots.
     binaries=[], datas=[], hiddenimports=[
+        # win32file.GetFileInformationByHandle constructs timezone-aware timestamps.
+        "win32timezone",
         "claude_net.webcheck", "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineWidgets", "PySide6.QtPrintSupport",
     ], hookspath=[], runtime_hooks=[],

@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 import psutil
 
-from . import desktop, engine
+from . import bundled_core, desktop, engine
 from .targets import TARGETS, BROWSER_HOSTS
 
 
@@ -31,14 +31,19 @@ def _claude():
 
 
 def _core():
-    path = engine.find_core()
-    proc = subprocess.run([str(path), "-v"], cwd=path.parent, capture_output=True,
-                          timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    with engine.verified_core() as path:
+        proc = subprocess.run([str(path), "-v"], cwd=path.parent, capture_output=True,
+                              timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     version = re.search(rb"(?i)\bmihomo\s+(?:meta\s+)?v?(\d+\.\d+\.\d+(?:\.\d+)?)\b",
                         proc.stdout[:1024])
     if proc.returncode or not version:
         return "warn", "已找到内核，但版本未核实。"
-    return "ok", "Mihomo "+version[1].decode("ascii")+"  版本查询正常。"
+    number = version[1].decode("ascii")
+    if path.name == "mihomo.exe":
+        if number != bundled_core.MIHOMO_VERSION:
+            return "fail", "内置 Mihomo 版本不符，" + bundled_core.REPAIR
+        return "ok", f"内置 Mihomo {number}  SHA-256 校验和版本查询正常。"
+    return "ok", f"外部 Clash Verge 内核 · Mihomo {number}  版本查询正常。"
 
 
 def _wininet():
@@ -120,7 +125,7 @@ def _owner(port, *, manager_pid=None):
     own = [c for c in table if c.pid == process.pid]
     if (len(own)>2 or any(c.family != socket.AF_INET or c.laddr.ip!="127.0.0.1" for c in own)
             or process.ppid() != (os.getpid() if manager_pid is None else manager_pid)
-            or Path(process.exe()).resolve() != engine.find_core().resolve()
+            or Path(process.exe()).absolute() != engine.find_core(for_owner=True).absolute()
             or not engine._owns_listener(process.pid, port)):
         raise ValueError
     return process.pid, process.create_time()
@@ -196,8 +201,8 @@ def run_checks(port=None,target="desktop",*,current=None):
                          ("系统代理",_system), ("TUN 网卡",_tun)]:
         try:
             status, detail = check()
-        except engine.EngineError:
-            status, detail = "fail", "未找到受支持的安装版本。"
+        except engine.EngineError as error:
+            status, detail = "fail", str(error)
         except Exception:
             status, detail = "unknown", "无法读取此项状态。"
         rows.append(_row(label,status,detail))

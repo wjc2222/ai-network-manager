@@ -1,6 +1,10 @@
 # AI Network Manager
 
-[简体中文](README.md) · Source release 0.1.0 · Windows app 0.17.0 · Python 3.11 · PySide6 · [MIT](LICENSE)
+[简体中文](README.md) · Original 0.2.0 release files · `AI-Network-Manager-0.18.0-Windows-x64.msi` · `AI-Network-Manager-0.18.0-Windows-x64.zip`
+
+Windows app 0.18.0 bundles an independent copy of Mihomo 1.19.33. Quit any older instance. Uninstall the original MSI before installing a rebuilt MSI, or extract the entire ZIP. Then open AI 网络管理. Clash Verge is optional. Bring your own subscription or residential proxy. Web workspaces need Edge or Chrome.
+
+In **Clash 配置**, import a YAML file or an HTTPS subscription. If the provider is directly reachable and there is no local HTTP proxy, select **仅本次直接下载** for this download only. The system resolves the hostname and the provider sees the network's public IP. Proxy failures never trigger direct downloads.
 
 Keep separate profiles and routes for Claude, Gemini, ChatGPT and Google Antigravity. Pick an account, check its public IPv4 address, then launch the appropriate client. The interface is in Simplified Chinese.
 
@@ -15,7 +19,7 @@ Keep separate profiles and routes for Claude, Gemini, ChatGPT and Google Antigra
 
 ## Run from source
 
-Use Windows 11 x64, CPython 3.11.9 x64 and PowerShell 7. Install the stable Clash Verge or Clash Verge Rev core under the system Program Files directory. The manager looks for `verge-mihomo.exe`. Web workspaces require Edge or Chrome.
+Use Windows 11 x64, CPython 3.11.9 x64 and PowerShell 7. The preparation script downloads the pinned upstream archive and checks both hashes. For an offline build, pass `--archive` and the path to the [original Mihomo ZIP](THIRD_PARTY_NOTICES.md) to the script.
 
 ```powershell
 git clone https://github.com/wjc2222/ai-network-manager.git
@@ -23,12 +27,13 @@ Set-Location .\ai-network-manager
 git switch --detach (Read-Host "Paste the full commit SHA of this historical version")
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r .\windows_build\requirements.lock
+.\.venv\Scripts\python.exe -B .\scripts\prepare_core.py
 .\.venv\Scripts\python.exe -B main.py
 ```
 
 Use **Clash 配置** to import a subscription if needed. Under **账号总览**, add an account and select its route. Choose **核验出口** to check the address. Open the desired app from **保护**, sign in directly with the provider and confirm the identity in the actual client. Save work before switching profiles. Choose **停止线路** to stop the route or **完全退出** in the tray to quit.
 
-To run the tests with Node.js installed and build a Windows folder and ZIP, use these commands in the repository root. Pick a new output directory for each build.
+To run the tests with Node.js installed and build a Windows folder, ZIP and per-user MSI, use these commands in the repository root. Pick a new output directory for each build.
 
 ```powershell
 .\scripts\check.ps1 -Python .\.venv\Scripts\python.exe

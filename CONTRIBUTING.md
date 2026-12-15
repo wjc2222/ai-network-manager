@@ -10,11 +10,12 @@
 
 ## 运行测试
 
-建议使用 Windows x64、PowerShell 7、CPython 3.11.9 x64 和支持 `node --test` 的 Node.js。完整测试还需标准安装的 Clash Verge 稳定版内核，部分 TLS 测试依赖 Git for Windows 自带的 OpenSSL。在仓库根目录打开 PowerShell 并执行以下命令。
+建议使用 Windows x64、PowerShell 7、CPython 3.11.9 x64 和支持 `node --test` 的 Node.js。完整测试需要先准备内核，部分 TLS 测试依赖 Git for Windows 自带的 OpenSSL。在仓库根目录打开 PowerShell 并执行以下命令。
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r .\windows_build\requirements.lock
+.\.venv\Scripts\python.exe -B .\scripts\prepare_core.py
 .\scripts\check.ps1 -Python .\.venv\Scripts\python.exe
 ```
 

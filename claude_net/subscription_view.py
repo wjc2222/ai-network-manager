@@ -259,7 +259,7 @@ def subscription_board(window):
     details = button(" · ".join(info) or "导入详情", "quiet", lambda: _details(window, sub),
                      "forward")
     details.setToolTip("查看导入统计和跳过原因")
-    refresh = button("刷新", "quiet", lambda: window.import_task(sub["name"], sub["source"], sub["value"], sid), "refresh")
+    refresh = button("刷新", "quiet", lambda: window.refresh_subscription(sub), "refresh")
     remove = button("移除", "quiet", lambda: window.remove_sub(sub))
     refresh.setEnabled(editable)
     remove.setEnabled(editable)

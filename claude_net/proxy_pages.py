@@ -155,9 +155,9 @@ def measure_route(a, n, cancel):
 def clash_status():
     """Use process names and TCP listener ownership only. No controller credentials or traffic."""
     try:
-        installed = engine.find_core().is_file()
+        core = engine.core_label()
     except (OSError, engine.EngineError):
-        installed = False
+        core = "未找到兼容内核"
     try:
         processes = {p.pid: (p.info.get("name") or "").lower()
                      for p in psutil.process_iter(["name"])}
@@ -176,7 +176,7 @@ def clash_status():
         local = f"本机端口 {port} · " + ("Clash 正在监听" if who else "监听归属未核实")
     except (OSError, ValueError, psutil.Error):
         pass
-    return running, ("已安装" if installed else "未找到兼容版本"), local
+    return running, core, local
 
 
 def config_preview(account, subscription, active_port=0):
@@ -519,20 +519,20 @@ class ProxyPages:
             self._clash_snapshot = clash_status()
             self.draw()
 
-        running, installed, port = self._clash_snapshot
-        w, v = card(8)
-        v.addLayout(row(label("本机 Clash Verge", "section"), None, button("重新检测", "quiet", refresh)))
-        v.addLayout(row(label("客户端", "sub"), None, label(running, "value")))
-        v.addLayout(row(label("Mihomo 内核", "sub"), None, label(installed, "value")))
-        v.addLayout(row(label("系统代理", "sub"), None, label(port, "value")))
-        self.layout.addWidget(w)
+        running, core, port = self._clash_snapshot
         w, v = card(8)
         preview = button("预览与导出", "quiet", self._show_config)
         preview.setEnabled(bool(self.selected()))
-        v.addLayout(row(label("管理器专用内核", "section"), None, preview))
+        v.addLayout(row(label("管理器专用内核", "section"), None, button("重新检测", "quiet", refresh), preview))
+        v.addLayout(row(label("Mihomo 内核", "sub"), None, label(core, "value")))
         endpoint = f"本机 HTTP 端口 {self.port}" if self.mode == "up" and self.port else "未启动"
         v.addLayout(row(label("规则模式  ·  仅监听本机", "sub"), None, label(endpoint, "value")))
-        note = label("管理器单独启动内核。宿主 Clash 的订阅、系统代理和 TUN 设置保持原样。", "sub")
+        note = label("管理器独立启动内核，不修改 Clash Verge 的订阅、系统代理和 TUN 设置。", "sub")
         note.setWordWrap(True)
         v.addWidget(note)
+        self.layout.addWidget(w)
+        w, v = card(8)
+        v.addWidget(label("本机代理（可选）", "section"))
+        v.addLayout(row(label("Clash Verge 客户端", "sub"), None, label(running, "value")))
+        v.addLayout(row(label("系统代理", "sub"), None, label(port, "value")))
         self.layout.addWidget(w)

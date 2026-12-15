@@ -283,7 +283,7 @@ def scratch_home():
                 time.sleep(.05)
 
 
-@unittest.skipUnless(sys.platform=="win32","requires Windows and the installed Clash Verge core")
+@unittest.skipUnless(sys.platform=="win32","requires Windows and a supported Mihomo core")
 class CoreIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -291,6 +291,8 @@ class CoreIntegration(unittest.TestCase):
         except mod.EngineError as e: raise unittest.SkipTest(str(e))
 
     def test_installed_core_loads_exact_rules_and_nodes_for_all_modes(self):
+        from claude_net import checks
+
         a,b=nodes()
         for mode,front,land,expected,names in [
                 ("chain",a,b,"8.8.8.8",["Front","Residential"]),
@@ -300,6 +302,7 @@ class CoreIntegration(unittest.TestCase):
                 e=mod.Engine(self.core,front,land,expected,blocked=["*.blocked.test"],route=mode)
                 stack.callback(e.stop)
                 e.start()
+                self.assertEqual(checks._owner(e.port)[0], e._proc.pid)
                 snap=e.snapshot()
                 self.assertEqual([r["proxy"] for r in snap["rules"]],["REJECT"]*3+[names[-1]])
                 self.assertEqual([r["type"] for r in snap["rules"]],["Network","IPCIDR","DomainSuffix","Match"])
@@ -513,7 +516,9 @@ class CoreIntegration(unittest.TestCase):
                         pid=e._proc.pid; home=Path(e._home.name)
                         self.assertTrue(mod._owns_listener(pid,port))
                         with socket.create_connection(("127.0.0.1",port),2) as conn:
-                            conn.settimeout(4)
+                            # Mihomo may retry a rejected upstream CONNECT for its
+                            # full 5 s TCP budget. Require an actual close/reset.
+                            conn.settimeout(4 if accepted else 7)
                             conn.sendall(b"CONNECT offline.invalid:443 HTTP/1.1\r\nHost: offline.invalid:443\r\n\r\n")
                             reply=head(conn)
                             if reply.startswith(b"HTTP/1.1 200"):

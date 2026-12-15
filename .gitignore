@@ -22,6 +22,8 @@ Thumbs.db
 /release/
 /artifacts/
 *.exe
+*.msi
+/core/
 *.dll
 *.pyd
 *.zip

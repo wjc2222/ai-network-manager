@@ -20,7 +20,7 @@ from .account_scope import AccountScope
 from .login_review import LoginReview, login_source
 from .inline_panel import InlinePanels
 from .model import validate_owners,read_state,uid,by_id,replace_subscription,unique_nodes,node_label
-from .dialogs import AccountForm,SubForm
+from .dialogs import AccountForm,RefreshForm,SubForm
 from .status_panel import StatusPanel
 from .entitlements import time_card, edit_card_times
 from .account_directory import AccountDirectory
@@ -53,9 +53,11 @@ class Events(QObject):
     exit_changed=Signal()
 
 
-def load_nodes(source,value,*,metadata=None):
+def load_nodes(source,value,*,metadata=None,direct=False):
     if source=="url":
-        raw=fetch_subscription(value, metadata=metadata) if metadata is not None else fetch_subscription(value)
+        options={"metadata":metadata} if metadata is not None else {}
+        if direct is not False:options["direct"]=direct
+        raw=fetch_subscription(value,**options)
     else:
         with open(value,"rb") as f: raw=f.read(4*1024*1024+1)
         if len(raw)>4*1024*1024: raise ValueError("订阅文件超过 4 MiB。")
@@ -518,7 +520,7 @@ class MainWindow(AccountScope,LoginReview,InlinePanels,NetworkPanels,ProxyPages,
     def subscriptions(self):
         self.heading("Clash 配置",button("导入订阅","primary",self.sub_form,"add"))
         if self.busy and not self.proxy_testing and not self.testing_env and not self.speed_busy:self.textcard("正在读取订阅","完成后会列出可用节点。")
-        if not self.state["subscriptions"] and not self.busy:self.textcard("暂无订阅","支持 Clash Verge 已有订阅、HTTPS 订阅链接和本地 YAML。")
+        if not self.state["subscriptions"] and not self.busy:self.textcard("暂无订阅","可导入 HTTPS 订阅链接或本地 YAML，也可读取 Clash Verge 已有订阅。")
         if self.state["subscriptions"]:
             subscription_board(self)
 
@@ -608,8 +610,8 @@ class MainWindow(AccountScope,LoginReview,InlinePanels,NetworkPanels,ProxyPages,
         if self.busy:return
         def job():
             d=desktop.identify()
-            try:engine.find_core();c="已找到 Clash Verge 稳定内核"
-            except Exception:c="未找到兼容内核"
+            try:c=engine.core_label()
+            except engine.EngineError:c="未找到兼容内核"
             ag=antigravity.identify()
             try:desktop.edge_executable();edge="已安装"
             except desktop.DesktopError:edge="未找到"
@@ -662,9 +664,19 @@ class MainWindow(AccountScope,LoginReview,InlinePanels,NetworkPanels,ProxyPages,
         if not self.stopped():return
         d=SubForm(self)
         try:
-            if d.exec()==QDialog.Accepted:self.import_task(*d.result_data)
+            if d.exec()==QDialog.Accepted:self.import_task(*d.result_data,direct=d.direct.isChecked())
         finally:d.deleteLater()
-    def import_task(self,name,source,value,sid=None):
+    def refresh_subscription(self,sub):
+        if not self.stopped():return
+        direct=False
+        if sub["source"]=="url":
+            d=RefreshForm(self,sub["name"])
+            try:
+                if d.exec()!=QDialog.Accepted:return
+                direct=d.direct.isChecked()
+            finally:d.deleteLater()
+        self.import_task(sub["name"],sub["source"],sub["value"],sub["id"],direct=direct)
+    def import_task(self,name,source,value,sid=None,*,direct=False):
         if not self.stopped():return
         self.goto(6)
         metadata={}
@@ -684,7 +696,7 @@ class MainWindow(AccountScope,LoginReview,InlinePanels,NetworkPanels,ProxyPages,
             if self.save(apply):
                 self.log(f"订阅已载入，{len(nodes)} 个节点，{len(unique_nodes(nodes))} 条独立线路。")
                 self.node_view = {"sid": saved_id}
-        self.task(lambda:load_nodes(source,value,metadata=metadata),done)
+        self.task(lambda:load_nodes(source,value,metadata=metadata,direct=direct),done)
     def account_form(self,*_,existing=None):
         # A card may predate a save from a different dialog. Edit current data only.
         if existing is not None:
