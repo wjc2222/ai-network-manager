@@ -10,7 +10,7 @@ The build prints the exact isolated temporary directory for subsequent inspectio
 [CmdletBinding()]
 param(
     [string] $Python = 'python',
-    [string] $OutputParent = (Join-Path $PSScriptRoot 'Windows第二十版')
+    [string] $OutputParent = (Join-Path $PSScriptRoot 'Windows-0.1.0')
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw '需要在 Windows x64 环境构建。' }
@@ -47,7 +47,8 @@ try {
     if ($LASTEXITCODE) { throw 'PyInstaller 构建失败。' }
     $stage = Join-Path $work "dist\$baseName"
     $pe = (Get-Item -LiteralPath (Join-Path $stage "$baseName.exe")).VersionInfo
-    if ($pe.ProductName -cne 'AI 网络管理' -or $pe.FileDescription -cne 'AI 网络管理' -or
+    if ($pe.FileVersion -cne $appVersion -or $pe.ProductVersion -cne $appVersion -or
+        $pe.ProductName -cne 'AI 网络管理' -or $pe.FileDescription -cne 'AI 网络管理' -or
         $pe.OriginalFilename -cne "$baseName.exe" -or $pe.InternalName -cne $baseName) {
         throw '发行程序的名称与 Windows 版本资源不一致。'
     }

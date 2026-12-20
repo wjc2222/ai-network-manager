@@ -1,8 +1,10 @@
 # AI Network Manager
 
-[简体中文](README.md) · Original 0.2.0 release files · `AI-Network-Manager-0.20.1-Windows-x64.msi` · `AI-Network-Manager-0.20.1-Windows-x64.zip` · `AI-Network-Manager-0.20.1-source.zip` · `SHA256SUMS-0.20.1.txt`
+The downloads below are the current release and carry their own license. To build this historical version, check out this commit as shown below.
 
-**Windows 0.20.1** was added to the original 0.2.0 release. The original tag and its automatic source archives correspond to Windows 0.18.0.
+[简体中文](README.md) · [Windows installer](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi) · [Portable ZIP](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip) · [Source ZIP](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-source.zip) · [SHA-256](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt)
+
+**[Windows 0.1.0](https://github.com/wjc2222/ai-network-manager/releases/tag/0.1.0)** keeps your accounts and network settings. If you installed an earlier series using MSI, quit the app from the tray and uninstall it in Windows Settings before installing this release. Uninstalling preserves your data. You can also extract the portable ZIP to a new folder.
 
 The app bundles an independent copy of Mihomo 1.19.33. Quit any older instance. Uninstall the original MSI before installing a rebuilt MSI, or extract the entire ZIP. Then open AI 网络管理. The MSI adds desktop and Start menu shortcuts for the current user. Portable users can create a desktop shortcut in Settings. Clash Verge is optional. Bring your own subscription or residential proxy. Web workspaces need Edge or Chrome.
 

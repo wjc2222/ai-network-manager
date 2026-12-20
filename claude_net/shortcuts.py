@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QFile, QFileInfo, QStandardPaths
 
-from . import APP_NAME, APP_STEM
+from . import APP_NAME, APP_STEM, INSTALLER_KEY
 
 
 def launcher():
@@ -20,7 +20,7 @@ def launcher():
 def _installed(exe):
     import winreg
     try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\AI Network Manager\AINetInstaller") as key:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, INSTALLER_KEY) as key:
             root, _ = winreg.QueryValueEx(key, "InstallDir")
             return isinstance(root, str) and Path(root) == exe.parent
     except OSError:

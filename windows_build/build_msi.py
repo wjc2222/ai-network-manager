@@ -15,10 +15,13 @@ from msilib import add_data, schema, sequence
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from claude_net import APP_NAME, APP_STEM, __version__
+from claude_net import APP_NAME, APP_STEM, INSTALLER_KEY, __version__
 
-UPGRADE_CODE = "{51B8037F-908E-4864-B5C9-8DC04C04AD50}"
-INSTALLER_KEY = r"Software\AI Network Manager\AINetInstaller"
+# The version sequence restarted at 0.1.0. Detect old installations without
+# treating a higher legacy version as a downgrade or overwriting its files.
+LEGACY_UPGRADE_CODE = "{51B8037F-908E-4864-B5C9-8DC04C04AD50}"
+UPGRADE_CODE = "{3BE0FCDA-3748-409E-BED3-05E4126D8932}"
+PUBLISHER = "wjc2222"
 EXE = APP_STEM + ".exe"
 ICON = "brand.ico"
 
@@ -55,7 +58,7 @@ def metadata(db):
     info.SetProperty(msi.PID_CODEPAGE, 936)
     info.SetProperty(msi.PID_TITLE, "Installation Database")
     info.SetProperty(msi.PID_SUBJECT, "AI Network Manager")
-    info.SetProperty(msi.PID_AUTHOR, "wjc2222")
+    info.SetProperty(msi.PID_AUTHOR, PUBLISHER)
     info.SetProperty(msi.PID_TEMPLATE, "x64;2052")
     info.SetProperty(msi.PID_REVNUMBER, msi.gen_uuid())
     info.SetProperty(msi.PID_PAGECOUNT, 500)
@@ -64,14 +67,15 @@ def metadata(db):
     add_data(db, "Property", [
         ("ProductCode", guid("product:" + __version__)), ("UpgradeCode", UPGRADE_CODE),
         ("ProductName", APP_NAME), ("ProductVersion", __version__),
-        ("Manufacturer", "wjc2222"), ("ProductLanguage", "2052"),
-        ("SecureCustomProperties", "OLDERPRODUCTS;NEWERPRODUCTS;INSTALLDIR;AINETOWNER"),
+        ("Manufacturer", PUBLISHER), ("ProductLanguage", "2052"),
+        ("SecureCustomProperties", "OLDERPRODUCTS;NEWERPRODUCTS;LEGACYPRODUCTS;INSTALLDIR;AINETOWNER"),
         ("ARPNOMODIFY", "1"), ("ARPPRODUCTICON", ICON), ("DefaultUIFont", "Body"),
         ("MSIDISABLERMRESTART", "1"),
     ])
     add_data(db, "Upgrade", [
         (UPGRADE_CODE, None, __version__, None, 0, None, "OLDERPRODUCTS"),
         (UPGRADE_CODE, __version__, None, None, 2, None, "NEWERPRODUCTS"),
+        (LEGACY_UPGRADE_CODE, "0.0.0", None, None, 2, None, "LEGACYPRODUCTS"),
     ])
     # Registry-key components don't retain the resolved directory for subsequent
     # MSI sessions. Keep its owner and absolute path together in the user's hive.
@@ -82,6 +86,8 @@ def metadata(db):
         add_data(db, "RegLocator", [(name, 1, INSTALLER_KEY, name, 16 | 2)])
         add_data(db, "AppSearch", [(prop, name)])
     add_data(db, "LaunchCondition", [
+        ("Installed OR NOT LEGACYPRODUCTS",
+         "检测到旧系列安装包。请退出程序并在 Windows 设置中卸载旧版后再安装。卸载会保留用户数据。"),
         ("Installed OR NOT NEWERPRODUCTS", "已安装更高版本。"),
         ("Installed OR (VersionNT64 AND NOT ALLUSERS)", "仅支持在 64 位 Windows 上为当前用户安装。"),
         ("NOT Installed OR (INSTALLDIR AND AINETOWNER = ProductCode)",

@@ -2,9 +2,11 @@
 
 **给每个 AI 账号分配独立的工作区和网络线路，启动前先核对实际出口。**
 
-[English](README.en.md) · 原系列 0.2.0 发行文件 · `AI-Network-Manager-0.20.1-Windows-x64.msi` · `AI-Network-Manager-0.20.1-Windows-x64.zip` · `AI-Network-Manager-0.20.1-source.zip` · `SHA256SUMS-0.20.1.txt`
+下列链接提供当前发布包，以包内许可为准。要获取本次历史提交的源码，请按下文的提交号检出。
 
-**Windows 0.20.1** 曾追加到原系列 0.2.0 发布页。原标签及其自动生成的源码包对应 Windows 0.18.0。
+[Windows 安装包](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi) · [免安装 ZIP](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip) · [对应源码](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-source.zip) · [SHA-256 校验](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt) · [English](README.en.md)
+
+**[Windows 0.1.0](https://github.com/wjc2222/ai-network-manager/releases/tag/0.1.0)** 沿用原系列的账号与网络配置。安装过旧系列 MSI 的用户请先从托盘退出，在 Windows「设置 → 应用 → 已安装的应用」中卸载旧版，再运行新安装包。卸载保留用户资料。也可直接将免安装版完整解压至新目录。
 
 应用已内置 Mihomo 1.19.33，无需安装 Clash Verge。请自行准备订阅或家宽代理。网页入口需要 Chrome 或 Edge。
 

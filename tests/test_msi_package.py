@@ -108,7 +108,16 @@ class MsiPackage(unittest.TestCase):
             self.assertEqual(props["ProductName"], builder.APP_NAME)
             self.assertEqual(props["ProductVersion"], builder.__version__)
             self.assertEqual(props["UpgradeCode"], builder.UPGRADE_CODE)
-            self.assertEqual(len(rows(db, "Upgrade", "UpgradeCode")), 2)
+            self.assertEqual(props["Manufacturer"], builder.PUBLISHER)
+            self.assertIn("LEGACYPRODUCTS", props["SecureCustomProperties"].split(";"))
+            self.assertNotEqual(builder.UPGRADE_CODE, builder.LEGACY_UPGRADE_CODE)
+            self.assertCountEqual(rows(db, "Upgrade", "UpgradeCode,Attributes,ActionProperty"), [
+                (builder.UPGRADE_CODE, "0", "OLDERPRODUCTS"),
+                (builder.UPGRADE_CODE, "2", "NEWERPRODUCTS"),
+                (builder.LEGACY_UPGRADE_CODE, "2", "LEGACYPRODUCTS"),
+            ])
+            self.assertIn("Installed OR NOT LEGACYPRODUCTS",
+                          dict(rows(db, "LaunchCondition", "`Condition`,Description")))
             self.assertEqual(rows(db, "Media", "Cabinet"), [("#payload.cab",)])
             self.assertEqual(rows(db, "CustomAction", "Action"), [])
             self.check_location(db, props)

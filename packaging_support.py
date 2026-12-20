@@ -11,7 +11,7 @@ import ssl
 import zlib
 import zipfile
 
-from claude_net import APP_NAME, APP_STEM, __version__
+from claude_net import APP_NAME, APP_STEM, REPOSITORY, __version__
 from claude_net.bundled_core import MIHOMO_SHA256, MIHOMO_VERSION
 
 
@@ -170,10 +170,10 @@ def finish(dest: Path):
         raise RuntimeError("Unexpected browser extension in extension-free release")
     license_dir = dest / "licenses"
     shutil.copyfile(source.parent / "LICENSE", dest / "LICENSE")
-    # Keep bundled licenses usable offline. Source-only links open file history for archived revisions.
+    # Keep bundled licenses usable offline. Source-only references point to this release.
     notices = (source.parent / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     notices = notices.replace("](windows_build/licenses/", "](licenses/")
-    repository = "https://github.com/wjc2222/ai-network-manager/commits/main"
+    repository = f"{REPOSITORY}/blob/{__version__}"
     for relative in ("windows_build/requirements.lock", "packaging_support.py", "docs/privacy.md"):
         notices = notices.replace(f"]({relative})", f"]({repository}/{relative})")
     (dest / "THIRD_PARTY_NOTICES.md").write_text(notices, encoding="utf-8")
@@ -224,8 +224,8 @@ Microsoft C/C++ 与通用 C 运行库由 Microsoft 提供，适用相应的再�
 Go 和内核依赖的版权、许可与其他声明见 licenses/Mihomo-dependencies.txt。
 SHA-256  {MIHOMO_SHA256}
 对应源码与构建说明见 THIRD_PARTY_NOTICES.md 和本版本发布页。
-https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/mihomo-{MIHOMO_VERSION}-source.zip
-https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/mihomo-{MIHOMO_VERSION}-vendor.tar.gz
+{REPOSITORY}/releases/download/{__version__}/mihomo-{MIHOMO_VERSION}-source.zip
+{REPOSITORY}/releases/download/{__version__}/mihomo-{MIHOMO_VERSION}-vendor.tar.gz
 
 Clash Verge 为可选外部工具。受管 AI 桌面应用、Chrome 和 Edge 需按使用需求另行安装。
 各产品名称及商标归其权利人所有。{APP_NAME} 是独立工具，与相关厂商无隶属关系。
