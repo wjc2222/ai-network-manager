@@ -93,7 +93,7 @@ def metadata(db):
         ("NOT Installed OR (INSTALLDIR AND AINETOWNER = ProductCode)",
          "无法确认本版本的安装目录，已停止操作。请检查当前用户的安装记录。"),
         ("NOT OLDERPRODUCTS OR (INSTALLDIR AND AINETOWNER AND OLDERPRODUCTS ~>< AINETOWNER)",
-         "无法确认旧版本的安装目录，已停止升级。请检查当前用户的安装记录。"),
+         "无法确认旧版本的安装目录，已停止升级。请退出程序并在 Windows 设置中卸载旧版后再安装。"),
     ])
     add_data(db, "Feature", [("Main", None, APP_NAME, None, 0, 1, "INSTALLDIR", 0)])
 

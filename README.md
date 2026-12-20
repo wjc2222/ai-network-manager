@@ -1,5 +1,7 @@
 <h1 align="center">AI 网络管理</h1>
 
+<p align="center"><a href="LICENSE"><img alt="许可 MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-red.svg"></a></p>
+
 <p align="center"><strong>给每个 AI 账号配好独立工作区和网络线路，打开前先确认出口。</strong></p>
 
 <p align="center">
@@ -10,7 +12,7 @@
   <a href="README.en.md">English</a>
 </p>
 
-**0.1.0 · Windows x64**　内置 Mihomo 1.19.33，无需另装 Clash Verge。macOS 等平台在适配计划中，尚未发布。
+**0.1.0 · Windows x64 · MITNC-1.0 重建版**　内置 Mihomo 1.19.33，无需另装 Clash Verge。macOS 等平台在适配计划中，尚未发布。
 
 在同一台电脑上，你可以给写作用的 Claude 固定家宽出口，让个人 ChatGPT 直接走订阅节点，再为 Gemini 单独保存浏览器资料。下次使用时，选中账号，确认线路，打开工作区。日常浏览器和本机 Codex 继续沿用原来的设置。
 
@@ -76,7 +78,7 @@
 
 ## 从源码运行
 
-使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。获取 [0.1.0 源码](https://github.com/wjc2222/ai-network-manager/tree/0.1.0) 后在项目根目录执行以下命令。
+使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。在项目根目录执行以下命令。如需复现已发布的安装包，请使用 [0.1.0 源码](https://github.com/wjc2222/ai-network-manager/tree/0.1.0)。
 
 ```powershell
 py -3.11 -m venv .venv
@@ -92,6 +94,12 @@ py -3.11 -m venv .venv
 .\build.ps1 -Python .\.venv\Scripts\python.exe -OutputParent .\dist
 ```
 
-[更新记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [MIT 许可](LICENSE) · [组件许可](THIRD_PARTY_NOTICES.md)
+## 许可与版权
 
-这是独立开源项目。各应用名称和标识归相应权利人所有。
+Copyright (c) 2026 AI Network Manager Contributors
+
+当前源码中的项目原创内容采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 许可。该许可公开源码，排除向 Anthropic 及第 2 条定义的相关方授权。独立用户可以为自己的用途选择工具。再分发时须保留版权、许可声明和第 2 条限制。完整条件见许可原文。
+
+当前 0.1.0 重建版采用 MITNC-1.0。此前按 MIT 许可获得的旧副本仍可按原条款使用。可对照发布页的 SHA-256 校验文件区分同版本的不同构建。随附组件各自的许可保持不变。各应用名称和标识归相应权利人所有。
+
+[更新记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [组件许可](THIRD_PARTY_NOTICES.md)

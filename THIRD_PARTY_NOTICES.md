@@ -1,6 +1,6 @@
 # 第三方组件与许可
 
-[MIT 许可证](LICENSE)适用于本项目的原创内容。第三方组件保留其各自的版权和许可。源码仓库提供构建清单和许可文本，构建时从本机 Python 环境收集依赖。具体版本见 [requirements.lock](windows_build/requirements.lock)。
+[MITNC-1.0 许可证](LICENSE)适用于本项目的原创内容。第三方组件保留其各自的版权和许可。源码仓库提供构建清单和许可文本，构建时从本机 Python 环境收集依赖。具体版本见 [requirements.lock](windows_build/requirements.lock)。
 
 ## Qt 和界面组件
 
@@ -16,7 +16,7 @@ Windows 构建动态加载未经本项目修改的 Qt 6.10.2、PySide6 Essential
 
 ## 随包的 Mihomo
 
-Windows 安装包及免安装 ZIP 含独立运行的 Mihomo 1.19.33。版权归 Mihomo 及其贡献者，保留 [上游 GPL 第 3 版许可](windows_build/licenses/Mihomo-LICENSE.txt) 和 [Go 与依赖组件声明](windows_build/licenses/Mihomo-dependencies.txt)。本项目将文件改名为 `core/mihomo.exe`，未修改程序内容。此组件不适用本项目的 MIT 许可。
+Windows 安装包及免安装 ZIP 含独立运行的 Mihomo 1.19.33。版权归 Mihomo 及其贡献者，保留 [上游 GPL 第 3 版许可](windows_build/licenses/Mihomo-LICENSE.txt) 和 [Go 与依赖组件声明](windows_build/licenses/Mihomo-dependencies.txt)。本项目将文件改名为 `core/mihomo.exe`，未修改程序内容。此组件不适用本项目的 MITNC-1.0 许可。
 
 - [上游发布包](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.33/mihomo-windows-amd64-v2-v1.19.33.zip) 的 SHA-256 为 `e997417c2d50c45c314448e4749c52b912323f493f2580e475af7f9bda3dbf64`。
 - 解压后的可执行文件 SHA-256 为 `0b4c7353057a78de8a09db445351aadec7d72a4f48adc7d99691f3c5ff74d3da`。

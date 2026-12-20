@@ -1,5 +1,7 @@
 <h1 align="center">AI Network Manager</h1>
 
+<p align="center"><a href="LICENSE"><img alt="License MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-red.svg"></a></p>
+
 <p align="center"><strong>Give each AI account its own workspace and route. Check the public IP before opening it.</strong></p>
 
 <p align="center">
@@ -10,7 +12,7 @@
   <a href="README.md">简体中文</a>
 </p>
 
-**0.1.0 · Windows x64** includes Mihomo 1.19.33. Clash Verge is optional. Support for macOS and other platforms is planned.
+**0.1.0 · Windows x64 · MITNC-1.0 rebuild** includes Mihomo 1.19.33. Clash Verge is optional. Support for macOS and other platforms is planned.
 
 Use a fixed residential IP for Claude, a subscription node for ChatGPT and a separate browser profile for Gemini. Pick an account, review its route and launch the workspace. Existing browser tabs and your local Codex setup keep their settings.
 
@@ -76,7 +78,7 @@ Windows DPAPI protects the settings database for the current user. Browser and c
 
 ## Build from source
 
-Use Windows x64, CPython 3.11.9 x64 and PowerShell 7. From the root of the [0.1.0 source tree](https://github.com/wjc2222/ai-network-manager/tree/0.1.0), run the following commands.
+Use Windows x64, CPython 3.11.9 x64 and PowerShell 7. Run the following commands from the repository root. To reproduce the published packages, use the [0.1.0 source tree](https://github.com/wjc2222/ai-network-manager/tree/0.1.0).
 
 ```powershell
 py -3.11 -m venv .venv
@@ -92,6 +94,12 @@ The preparation script downloads and checks the pinned Mihomo release. For offli
 .\build.ps1 -Python .\.venv\Scripts\python.exe -OutputParent .\dist
 ```
 
-[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Component notices](THIRD_PARTY_NOTICES.md)
+## License and copyright
 
-Independent open-source project. Product names and marks belong to their respective owners.
+Copyright (c) 2026 AI Network Manager Contributors
+
+Original project material in this tree is available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). This source-available license excludes Anthropic and the other parties defined in Section 2. Independent users may choose their tools for their own purposes. Redistributors must retain the copyright notice, permission notice and Section 2 restrictions. See the license for the full terms.
+
+The current 0.1.0 rebuild uses MITNC-1.0. Copies previously distributed under MIT retain their original terms. Use the SHA-256 checksums on the release page to distinguish builds with the same version number. Bundled components retain their own licenses. Product names and marks belong to their respective owners.
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Component notices](THIRD_PARTY_NOTICES.md)

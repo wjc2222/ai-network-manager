@@ -77,6 +77,7 @@ class MsiPackage(unittest.TestCase):
             internal = source / "_internal" / "测试"
             internal.mkdir(parents=True)
             (source / builder.EXE).write_bytes(b"stub")
+            (source / "LICENSE").write_bytes((Path(__file__).resolve().parents[1] / "LICENSE").read_bytes())
             (internal / "第三方许可说明.txt").write_bytes(b"text")
             (internal / "library.pyd").write_bytes(b"library")
             package = work / "安装包.msi"
@@ -164,6 +165,7 @@ class MsiPackage(unittest.TestCase):
     def check_location(self, db, props):
         # A later /x invocation has no INSTALLDIR argument. Check the complete
         # registry write/search chain for both silent and interactive maintenance.
+        self.assertEqual(builder.INSTALLER_KEY, r"Software\AI Network Manager\AINetInstaller")
         registry = rows(db, "Registry", "Root,`Key`,Name,`Value`,Component_")
         locators = rows(db, "RegLocator", "Signature_,Root,`Key`,Name,`Type`")
         searches = dict(rows(db, "AppSearch", "`Property`,Signature_"))
