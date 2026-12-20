@@ -82,7 +82,7 @@ class MainWindow(Dashboard,GuideMixin,NetworkHub,LocalSync,AccountScope,LoginRev
     services = _SERVICES
     # Keep stable page keys for queued tasks, inline guests and account scope checks.
     pages = ["概览", "线路详情", "环境检测", "网络配置", "网络配置", "网络配置",
-             "网络配置", "账号管理", "AI 代充与中转站", "设置", "使用教程", "网络配置"]
+             "网络配置", "账号管理", "第三方服务", "设置", "使用教程", "网络配置"]
     def __init__(self,store=None,*,scan_local=None):
         super().__init__()
         self.store=store if store is not None else Store()

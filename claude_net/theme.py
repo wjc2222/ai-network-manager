@@ -381,7 +381,6 @@ QFrame#side QPushButton:enabled:checked:pressed {background:#363f9f;border-color
 QFrame#side QPushButton:enabled:focus {border-color:#526bc5;}
 QScrollArea#sidebarScroll,QWidget#sidebarEntries {background:transparent;border:0;}
 QFrame#side QPushButton[serviceShortcut="true"] {min-height:30px;padding:2px 12px;}
-QFrame#side QPushButton#sidebarRecharge {padding-right:3px;font-size:14px;}
 
 QFrame#targets {background:#ffffff;border:1px solid #d9e1f1;border-radius:13px;}
 QPushButton[kind="target"] {background:#fbfcff;border-color:#d6e0f0;color:#56627b;

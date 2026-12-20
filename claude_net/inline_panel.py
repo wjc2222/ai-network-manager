@@ -4,11 +4,11 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
-from PySide6.QtWidgets import QApplication, QFrame, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QVBoxLayout
 
 from .inline_job import JOB_ENV, OWNER_ENV, InlineJob, owner_key
-from .theme import Choice, button, icon_label, label, row
-from .webcheck import INLINE_SITES, _DIRECT_SITE
+from .theme import Choice, button, card, divider, icon_label, label, row
+from .webcheck import INLINE_SITES, _DIRECT_SITE, _SERVICE_ENV, _STORE
 
 
 class InlineHost(QFrame):
@@ -17,6 +17,8 @@ class InlineHost(QFrame):
         self.current = current
         self.index, self.port = index, port
         self.guest = guest
+        self.service = index == _DIRECT_SITE and guest is None
+        self.entry = None
         self.setObjectName("inlineHost")
         self.setAttribute(Qt.WA_NativeWindow)
         self.setMinimumHeight(300)
@@ -33,7 +35,16 @@ class InlineHost(QFrame):
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.start)
+        if not self.service:
+            self.timer.start(0)
+
+    def choose_service(self, entry):
+        if (not self.service or self.entry or self.closed or entry not in ("home", "relay")
+                or (self.current is not None and not self.current())):
+            return False
+        self.entry = entry
         self.timer.start(0)
+        return True
 
     def failed(self, *_):
         if not self.closed:
@@ -41,6 +52,8 @@ class InlineHost(QFrame):
 
     def start(self):
         if self.closed or self.proc.state() != QProcess.NotRunning:
+            return
+        if self.service and self.entry is None:
             return
         if self.current is not None and not self.current():
             self.notice.setText("线路已变化，请返回检测。")
@@ -57,6 +70,9 @@ class InlineHost(QFrame):
                 return
             env = QProcessEnvironment.systemEnvironment()
             env.remove("AINET_INLINE_DESTINATION")
+            env.remove(_SERVICE_ENV)
+            if self.service:
+                env.insert(_SERVICE_ENV, self.entry)
             env.remove(OWNER_ENV)
             if self.index != _DIRECT_SITE:
                 from . import checks
@@ -88,9 +104,14 @@ class InlineHost(QFrame):
     def command(self, cmd):
         if self.closed or (self.current is not None and not self.current()):
             return
+        if self.service:
+            if self.entry is None:
+                return
+            if cmd in (b"home", b"relay"):
+                self.entry = cmd.decode("ascii")
         if self.proc.state() == QProcess.Running:
             self.proc.write(cmd + b"\n")
-        elif cmd == b"refresh":
+        elif cmd == b"refresh" or (self.service and cmd in (b"home", b"relay")):
             self.start()
 
     def shutdown(self) -> bool:
@@ -169,7 +190,7 @@ class LinkedSite(QFrame):
         self.box.addWidget(self.prompt, 1, Qt.AlignCenter)
         self.destination = label()
         self.destination.setWordWrap(True)
-        self.return_button = button("返回中转站", "secondary", self.dismiss, "back")
+        self.return_button = button("返回原网站", "secondary", self.dismiss, "back")
         self.box.addLayout(row(self.destination, None, self.return_button))
         self.destination.hide()
         self.return_button.hide()
@@ -225,6 +246,67 @@ class LinkedSite(QFrame):
         return cmd not in (b"home", b"relay")
 
 
+def _service_start(choose):
+    """Native landing page. It does not start a renderer or contact either site."""
+    panel = QFrame()
+    panel.setObjectName("serviceStart")
+    body = QVBoxLayout(panel)
+    body.setContentsMargins(8, 6, 8, 6)
+    body.setSpacing(18)
+    body.addLayout(row(label("第三方服务", "title"), None))
+    info, notes = card(14)
+    notes.addLayout(row(icon_label("globe", "#4659c5", 21), label("本机直连", "section"), None))
+    network = label("这些网站通过本机网络访问，可看到本机出口 IP。账号的专用线路不适用于此处。")
+    network.setWordWrap(True)
+    notes.addWidget(network)
+    notes.addWidget(divider())
+    for title, text in (
+        ("第三方交易", "商品、付款与售后由网站处理。使用管理器无需注册或购买。"),
+        ("推荐关系", "打开 Aileader 或从商店点击它的首页链接时，会自动附加固定邀请码。"
+                 "网站可关联注册来源，推荐方可能获益。"),
+    ):
+        line = QHBoxLayout()
+        line.setSpacing(16)
+        caption = label(title, "value")
+        caption.setFixedWidth(caption.fontMetrics().horizontalAdvance("第三方交易") + 10)
+        line.addWidget(caption, 0, Qt.AlignTop)
+        detail = label(text)
+        detail.setWordWrap(True)
+        line.addWidget(detail, 1)
+        notes.addLayout(line)
+    body.addWidget(info)
+    sites = QHBoxLayout()
+    sites.setSpacing(16)
+    for entry, title, subtitle, glyph, color, tint, caption in (
+        ("home", "第三方商店", _STORE, "wallet", "#21776b", "#e4f5f1", "打开商店"),
+        ("relay", "Aileader", "", "link", "#5856c6", "#efedff", "打开 Aileader"),
+    ):
+        tile, content = card(22)
+        content.setContentsMargins(22, 24, 22, 22)
+        mark = QFrame()
+        mark.setStyleSheet(f"QFrame#serviceIcon {{background:{tint};border-radius:12px;}}")
+        mark.setObjectName("serviceIcon")
+        mark.setFixedSize(44, 44)
+        QVBoxLayout(mark).addWidget(icon_label(glyph, color, 23), 0, Qt.AlignCenter)
+        heading = row(mark)
+        names = QVBoxLayout()
+        names.setSpacing(3)
+        names.addWidget(label(title, "section"))
+        if subtitle:
+            names.addWidget(label(subtitle, "sub"))
+        heading.addLayout(names, 1)
+        content.addLayout(heading)
+        launch = button(caption, "secondary", lambda _, key=entry: choose(key), "open")
+        launch.setAccessibleDescription(f"{title}，本机直连。第三方交易，Aileader 邀请链接可能使推荐方获益。")
+        content.addWidget(launch)
+        sites.addWidget(tile, 1)
+    body.addLayout(sites)
+    body.addLayout(row(icon_label("lock", "#697690", 16),
+                       label("仅在你选择网站后联网。其他外部链接会先显示域名，确认后再打开。", "sub"), None))
+    body.addStretch()
+    return panel
+
+
 class InlinePanels:
     inline_host = None
     inline_index = None
@@ -260,10 +342,23 @@ class InlinePanels:
         host = self.inline_host = InlineHost(index, port, parent, current=lambda: self.inline_key()==key)
         host.key = key
         if direct:
-            head = row(icon_label("wallet", "#586bc3"), label("AI 代充与中转站", "section"),
-                       label("本机直连", "flag"), None)
-            head.addWidget(button("充值首页", "quiet", lambda: host.command(b"home"), "home"))
-            head.addWidget(button("官渠中转", "quiet", lambda: host.command(b"relay"), "swap"))
+            def choose(entry):
+                if host.choose_service(entry):
+                    landing.hide()
+                    tools.show()
+                    host.show()
+                    go_back.setFocus()
+
+            def return_to_services():
+                if self.inline_host is host and self.ensure_inline_stopped():
+                    self.goto(8)
+
+            landing = _service_start(choose)
+            self.layout.addWidget(landing, 1)
+            go_back = button("返回服务页", "quiet", return_to_services, "home")
+            head = row(go_back, label("本机直连", "flag"), None)
+            head.addWidget(button("商店", "quiet", lambda: host.command(b"home"), "wallet"))
+            head.addWidget(button("Aileader · 推荐", "quiet", lambda: host.command(b"relay"), "link"))
         else:
             select = Choice()
             for name, _ in INLINE_SITES[:_DIRECT_SITE]:
@@ -282,4 +377,7 @@ class InlinePanels:
         tools.setLayout(head)
         self.layout.addWidget(tools)
         self.layout.addWidget(host, 1)
+        if direct:
+            tools.hide()
+            host.hide()
         return True

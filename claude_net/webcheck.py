@@ -21,8 +21,9 @@ SITES = (
 )
 INLINE_SITES = (*SITES, ("IPPure", "https://ippure.com/"),
                 ("WebRTC", "https://browserleaks.com/webrtc"),
-                ("AI充值与中转站", "https://www.xiaoxiaoge19top.men/"))
+                ("第三方服务", "https://www.xiaoxiaoge19top.men/"))
 _DIRECT_SITE = 6
+_SERVICE_ENV = "AINET_INLINE_SERVICE"
 _STORE = "www.xiaoxiaoge19top.men"
 _RELAY = "aileader.work"
 _RELAY_ENTRY = f"https://{_RELAY}/r/ob4df79btm"
@@ -542,6 +543,8 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
     from .inline_job import JOB_ENV, OWNER_ENV, join_job, owner_key
     job_name=os.environ.pop(JOB_ENV,None)
     expected=os.environ.pop(OWNER_ENV,None)
+    entry=os.environ.pop(_SERVICE_ENV,None)
+    shop = direct and guest is None
     try:
         # Standalone probes supply neither value. Managed diagnostic pages
         # must bind to both the private job and the original proxy process.
@@ -549,6 +552,9 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
             join_job(job_name,manager_pid)
         if (expected is not None) != (job_name is not None and not direct):
             return 3
+        # The parent sends only the selected button, never a configurable URL.
+        if shop and entry not in ("home", "relay"):
+            return 2
         if direct:
             _configure_direct(guest)
             owner=None
@@ -590,7 +596,6 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
         layout.addWidget(note)
         def allowed(url, index, main):
             return _inline_allowed(url, index, main, guest=guest.host() if guest else None)
-        shop = direct and guest is None
         profile,guard,page,view=_web_widgets(app,siteid,win,allowed,shop=shop)
         layout.addWidget(view)
         if shop:
@@ -599,6 +604,8 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
             page.linkRequested.connect(links.offer)
         foreign,fit=_embed_window(win,host_hwnd,manager_pid)
         target=guest if guest is not None else QUrl(INLINE_SITES[siteid][1])
+        if shop and entry == "relay":
+            target=QUrl(_RELAY_ENTRY)
         poll=_command_reader()
         def message(text):
             if links and links.link is not None and not links.dismiss():
@@ -636,6 +643,7 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
             if not allowed_route():
                 quit_child(4)
         def tick():
+            nonlocal target
             try:
                 if not fit():
                     return quit_child(4)
@@ -646,16 +654,18 @@ def run_inline(port,siteid,host_hwnd, *, guest=None):
                         return quit_child(4)
                     if links and links.handle(cmd):
                         continue
-                    if cmd==b"relay" and links:
-                        view.setUrl(QUrl(_RELAY_ENTRY))
+                    if cmd in (b"home", b"relay") and links:
+                        target=QUrl(_RELAY_ENTRY if cmd==b"relay" else INLINE_SITES[siteid][1])
+                        view.setUrl(target)
                     elif cmd==b"back":
                         if page.history().canGoBack():view.back()
                     elif cmd==b"forward":
                         if page.history().canGoForward():view.forward()
-                    elif cmd==b"refresh" and allowed(page.url(),siteid,True):
-                        view.reload()
-                    else:
-                        view.setUrl(target)
+                    elif cmd==b"refresh":
+                        if allowed(page.url(),siteid,True):
+                            view.reload()
+                        else:
+                            view.setUrl(target)
             except Exception:
                 quit_child(4)
         if shop:

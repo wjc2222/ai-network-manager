@@ -294,7 +294,7 @@ class Dashboard:
                 v.addSpacing(6)
             name = self.pages[page]
             item = button("   " + name, "nav", lambda _, i=page: self.goto(i), glyph)
-            item.setObjectName("sidebarRecharge" if page == 8 else f"module_{page}")
+            item.setObjectName(f"module_{page}")
             item.setAccessibleName(name)
             item.setCheckable(True)
             item.setIconSize(QSize(19, 19))

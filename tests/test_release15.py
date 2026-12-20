@@ -70,6 +70,51 @@ class Layout(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_service_choices_require_click_and_return_to_local_disclosure(self):
+        w = open_window(example_state())
+        self.addCleanup(close_window, w)
+        w.resize(w.minimumSize())
+        w.goto(8)
+        for entry, title in (("relay", "打开 Aileader"), ("home", "打开商店")):
+            with self.subTest(entry=entry):
+                settle()
+                host = w.inline_host
+                self.assertFalse(host.timer.isActive())
+                self.assertTrue(host.isHidden())
+                page = w.scroll.widget()
+                self.assertEqual(w.scroll.horizontalScrollBar().maximum(), 0)
+                self.assertEqual(w.scroll.verticalScrollBar().maximum(), 0)
+                labels = [v.text() for v in page.findChildren(QLabel) if v.isVisible()]
+                for text in ("本机直连", "第三方交易", "推荐关系", "推荐方可能获益"):
+                    self.assertIn(text, "".join(labels))
+                self.assertNotIn(web._RELAY, "".join(labels))
+                self.assertNotIn("已附邀请码", labels)
+                def find(text):
+                    return next(b for b in page.findChildren(QPushButton) if b.text() == text and b.isVisible())
+                with patch("claude_net.inline_panel.QApplication.platformName", return_value="windows"), \
+                        patch("claude_net.inline_panel.InlineJob") as job, \
+                        patch.object(host.proc, "start") as start:
+                    job.return_value.name = "test"
+                    job.return_value.finish.return_value = True
+                    host.command(b"refresh")
+                    host.start()
+                    start.assert_not_called()
+                    btn = find(title)
+                    if entry == "relay":
+                        QTest.mouseClick(btn, Qt.LeftButton)
+                    else:
+                        QTest.keyClick(btn, Qt.Key_Space)
+                    settle()
+                    self.assertTrue(host.isVisible())
+                    self.assertEqual(w.scroll.horizontalScrollBar().maximum(), 0)
+                    self.assertFalse(host.choose_service("home"))
+                    start.assert_called_once()
+                    self.assertEqual(host.proc.processEnvironment().value(web._SERVICE_ENV), entry)
+                    QTest.mouseClick(find("返回服务页"), Qt.LeftButton)
+                    self.assertTrue(host.closed)
+                    self.assertIsNot(w.inline_host, host)
+                    self.assertIsNone(w.inline_host.entry)
+
     def test_external_link_requires_confirmation_and_can_return(self):
         win = QWidget()
         win.setAttribute(Qt.WA_ShowWithoutActivating)

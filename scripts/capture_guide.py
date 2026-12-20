@@ -66,6 +66,8 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("--width",type=int,default=1150)
     parser.add_argument("--height",type=int,default=795)
+    parser.add_argument("--showcase", action="store_true",
+                        help="Capture the five main content views for the project README.")
     args=parser.parse_args()
     out=args.output.resolve()
     out.mkdir(parents=True,exist_ok=True)
@@ -91,8 +93,16 @@ def main():
             if not widget.grab().save(str(out/(key+".png"))):
                 raise OSError(key)
         try:
+            if args.showcase:
+                for page, key in ((0, "overview"), (7, "accounts"), (5, "routes"),
+                                  (6, "nodes"), (2, "checks")):
+                    w.goto(page)
+                    app.processEvents()
+                    shot(w.scroll.widget(), key)
+                return
             for page, key in ((0,"overview"),(7,"accounts"),(5,"routes"),(6,"nodes"),(11,"residential"),
-                              (4,"advanced"),(3,"connections"),(1,"traffic"),(2,"checks"),(9,"settings"),(10,"guide")):
+                              (4,"advanced"),(3,"connections"),(1,"traffic"),(2,"checks"),(9,"settings"),
+                              (8,"services"),(10,"guide")):
                 w.goto(page)
                 shot(w,key)
                 if page==6:

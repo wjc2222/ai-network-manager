@@ -65,6 +65,18 @@ sys.exit(main.run(["main.py", "--inline-site", "0", str(web._DIRECT_SITE), "1"])
 @unittest.skipUnless(os.name == "nt", "Windows Qt WebEngine")
 class ShopSpeed(unittest.TestCase):
     def test_reveal_before_slow_image_and_reuse_only_cacheable_response(self):
+        hits, output = self.run_site("home")
+        self.assertEqual(output, [b"visible", b"finished /", b"finished /next"])
+        self.assertEqual(hits.count("/catalog.json"), 1)
+        self.assertEqual(hits.count("/slow.svg"), 2)
+
+    def test_relay_starts_at_invite_without_requesting_store(self):
+        hits, output = self.run_site("relay")
+        self.assertEqual(output, [b"visible", b"finished /next"])
+        self.assertEqual(hits[0], "/next")
+        self.assertNotIn("/", hits)
+
+    def run_site(self, entry):
         hits = []
 
         class Handler(BaseHTTPRequestHandler):
@@ -96,7 +108,8 @@ class ShopSpeed(unittest.TestCase):
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                env = dict(os.environ, LOCALAPPDATA=td, APPDATA=td, QT_QPA_PLATFORM="windows")
+                env = dict(os.environ, LOCALAPPDATA=td, APPDATA=td, QT_QPA_PLATFORM="windows",
+                           AINET_INLINE_SERVICE=entry)
                 for name in ("AINET_INLINE_JOB", "AINET_INLINE_OWNER"):
                     env.pop(name, None)
                 result = subprocess.run(
@@ -106,6 +119,4 @@ class ShopSpeed(unittest.TestCase):
                 server.shutdown()
                 thread.join(timeout=3)
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace")[-1200:])
-        self.assertEqual(result.stdout.splitlines(), [b"visible", b"finished /", b"finished /next"])
-        self.assertEqual(hits.count("/catalog.json"), 1)
-        self.assertEqual(hits.count("/slow.svg"), 2)
+        return hits, result.stdout.splitlines()

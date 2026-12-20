@@ -162,7 +162,7 @@ class Sidebar(unittest.TestCase):
     def test_only_six_destinations_and_network_children_keep_parent_highlight(self):
         w = self.w
         self.assertEqual([b.text().strip() for b in w.nav.values()],
-                         ["概览","账号管理","网络配置","环境检测","AI 代充与中转站","使用教程"])
+                         ["概览","账号管理","网络配置","环境检测","第三方服务","使用教程"])
         for page in (5, 6, 11, 4, 3):
             w.goto(page)
             self.assertEqual(w.navindex,page)

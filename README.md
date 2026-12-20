@@ -1,97 +1,97 @@
-# AI 网络管理
+<h1 align="center">AI 网络管理</h1>
 
-**给每个 AI 账号分配独立的工作区和网络线路，启动前先核对实际出口。**
+<p align="center"><strong>给每个 AI 账号配好独立工作区和网络线路，打开前先确认出口。</strong></p>
 
-下列链接提供当前发布包，以包内许可为准。要获取本次历史提交的源码，请按下文的提交号检出。
+<p align="center">
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi">下载安装包</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip">下载便携版</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">SHA-256</a> ·
+  <a href="docs/guide.md">图文指南</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-[Windows 安装包](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi) · [免安装 ZIP](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip) · [对应源码](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-source.zip) · [SHA-256 校验](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt) · [English](README.en.md)
+**0.1.0 · Windows x64**　内置 Mihomo 1.19.33，无需另装 Clash Verge。macOS 等平台在适配计划中，尚未发布。
 
-**[Windows 0.1.0](https://github.com/wjc2222/ai-network-manager/releases/tag/0.1.0)** 沿用原系列的账号与网络配置。安装过旧系列 MSI 的用户请先从托盘退出，在 Windows「设置 → 应用 → 已安装的应用」中卸载旧版，再运行新安装包。卸载保留用户资料。也可直接将免安装版完整解压至新目录。
+在同一台电脑上，你可以给写作用的 Claude 固定家宽出口，让个人 ChatGPT 直接走订阅节点，再为 Gemini 单独保存浏览器资料。下次使用时，选中账号，确认线路，打开工作区。日常浏览器和本机 Codex 继续沿用原来的设置。
 
-应用已内置 Mihomo 1.19.33，无需安装 Clash Verge。请自行准备订阅或家宽代理。网页入口需要 Chrome 或 Edge。
+![概览中查看账号、线路状态、流量和到期提醒](docs/showcase/overview.png)
 
-[快速开始](#快速开始) · [使用指南](docs/guide.md) · [隐私与联网范围](docs/privacy.md) · [参与开发](CONTRIBUTING.md) · [更新记录](CHANGELOG.md)
+*截图来自实际运行的应用。账号和网络数据为演示样例。*
 
-![概览与三个应用入口](claude_net/guide_images/overview.png)
+## 每个账号都能单独设置
 
-你可以让一个账号使用 Clash 订阅，另一个账号通过订阅节点连接固定家宽代理。切换时管理器先关闭上一组受管窗口，再按新账号的配置核验出口。日常浏览器和本机 Codex 保持原有设置。上图及下方截图均使用演示数据。
+- **工作区**　按账号和启动入口分开存放登录资料。用标签、备注和搜索区分工作与个人账号。可以把线路复制给新账号，登录目录仍各自独立。
+- **网络状态**　在概览查看运行窗口、实际出口、实时流量和线路趋势。切换账号后可先核验，再打开目标应用。同一时间只运行一套受管线路。
+- **时间提醒**　分别记录用量重置和会员到期时间，查看订阅剩余天数。用量与会员时间由你填写，管理器不会读取官网账单。
 
-## 六个模块
+![账号卡展示默认入口、线路和到期时间](docs/showcase/accounts.png)
 
-| 进入 | 可以完成的操作 |
-| --- | --- |
-| 概览 | 验证与停止线路，启动受管应用，查看运行窗口、实时流量、额度和到期时间 |
-| 账号管理 | 搜索与切换账号，管理标签、备注、头像，核验出口，复制线路到新账号 |
-| 网络配置 | 在「我的线路」看连接顺序，选择订阅节点或家宽。规则、连接、预览和日志在「高级设置」 |
-| 环境检测 | 在「检测结果」查看证据并记录实测项，在「网站检测」打开内嵌检测站 |
-| AI 代充与中转站 | 通过本机直连访问可选的第三方服务，跨站链接先确认域名 |
-| 使用教程 | 搜索 12 篇离线教程，点击实机截图查看原图，按需跳到对应页面 |
-
-## 支持哪些应用
-
-| 服务 | 受管入口 |
-| --- | --- |
-| Claude | Chrome、Edge 网页和通过兼容性检查的 Claude Desktop |
-| Gemini | Chrome、Edge 网页，另可启动 Google Antigravity 桌面端 |
-| ChatGPT | Chrome、Edge 网页，保留 Edge 应用模式 |
-
-管理器只创建本地账号档案。请在相应网站或客户端内登录，并在「登录核对」中确认身份。管理器不会代登、读取 AI 账号密码或自动核对网页身份。不接管 Codex。ChatGPT Desktop 尚未验证独立启动与代理隔离，当前入口禁用。兼容的 Claude Desktop 和 Antigravity 可复用原安装。
-
-## 选择线路
-
-| 使用场景 | 连接顺序 | 如何核对出口 |
+| 应用 | 网页入口 | 桌面入口 |
 | --- | --- | --- |
-| 只有订阅 | 受管应用 → 订阅节点 | 可填固定 IPv4，留空时锁定本次连接首次核验一致的 IPv4 |
-| 家宽无需前置 | 受管应用 → 家宽代理 | 必须与填写的固定出口 IPv4 一致 |
-| 家宽需要前置 | 受管应用 → 订阅节点 → 家宽代理 | 手动选前置或自动尝试，仍须匹配家宽出口 |
+| ChatGPT | Chrome、Edge、Edge 应用模式 | 暂未启用原生客户端，避免影响本机 Codex |
+| Claude | Chrome、Edge | 通过兼容性检查的 Claude Desktop |
+| Gemini | Chrome、Edge | 可另行启动 Google Antigravity |
 
-- **订阅节点**　支持从本机 Clash Verge、YAML 文件或 HTTPS 链接导入。自动扫描已缓存的 Clash Verge 订阅，以到期日、用量区分同名订阅。保留原名与顺序，支持测延时、筛选和收藏。选择不兼容节点时提示原因。
-- **出口核验**　通过专用 Mihomo 端口分别向 ipify 和 Amazon 发起 HTTPS 请求，比较两次结果和预期值。家宽不可用时不自动退回普通订阅或直连。
-- **账号管理**　每个账号按应用入口分开存放资料。支持标签分组、到期提醒和线路趋势。用量重置与会员到期由用户记录，不会自动读取官网账单。
-- **环境检测**　查看受管进程和连接，检查出口与解析，按需进行测速或打开内嵌检测站。未验证的项目保留原状态。
+兼容的桌面应用可复用现有安装。首次使用时，在对应网站或客户端登录，打开个人菜单确认身份，再点「我已核对身份」。管理器不代登，也不会自动读取网页内的登录身份。
 
-![Clash 订阅与节点选择](claude_net/guide_images/nodes.png)
+## 选一条适合你的线路
 
-## 快速开始
+| 你手头的网络资源 | 连接顺序 | 如何确认出口 |
+| --- | --- | --- |
+| 只有 Clash 订阅 | 应用 → 订阅节点 | 可指定 IPv4，留空时锁定本次会话首次双站核验一致的结果 |
+| 家宽代理可直接连接 | 应用 → 家宽代理 | 核对固定公网 IPv4 |
+| 家宽代理需要前置 | 应用 → 指定或自动选择的订阅节点 → 家宽代理 | 更换前置后仍要与家宽出口一致 |
 
-在 Windows 11 x64 上，先退出旧版。使用重新构建的 MSI 时，请先卸载原版 MSI，再运行新安装包。安装程序会在当前用户的桌面和开始菜单添加「AI 网络管理」。使用免安装版时，将 ZIP 完整解压到新的本地目录，运行 `AI网络管理.exe`。两种方式都保留当前 Windows 用户的原有账号档案。可在「设置 → 运行偏好」创建桌面快捷方式，便携版入口带「便携版」后缀，手动创建时遇到同名文件不会覆盖。托盘图标的绿勾表示出口已验证，黄钟表示正在验证或停止，红色感叹号表示异常。
+**家宽只给了入口地址？** 选择服务商提供的协议，填好代理资料，点击「检测出口」。管理器经同一代理端口访问 ipify 和 Amazon。两站返回相同的公网 IPv4 后，你可以确认填入。实测值代表当前出口，长期固定性需要向服务商确认。家宽失败时不会自动退回普通订阅或直连。
 
-1. 在「概览」点「开始配置」，已有账号时在「账号管理」点「添加账号」。输入本机名称，选默认入口和线路。
-2. 在向导中导入 YAML、HTTPS 订阅链接或 Clash Verge 订阅，按需选择前置节点。免前置家宽可跳过订阅。使用家宽时填写已知出口，或点击「检测出口」并确认两站一致的实测结果。接入地址可能与出口不同。
-3. 核对后选「仅保存」或「保存并验证后打开」。也可在概览切换入口，点「打开」。使用官方登录页完成登录，再在「登录核对」中确认身份。
-4. 使用完毕选择「停止线路」或从托盘「完全退出」。在线时点击窗口关闭按钮可能只是收起到托盘。
+<details>
+<summary><strong>查看线路、订阅节点与环境检测界面</strong></summary>
 
-![账号管理与独立线路](claude_net/guide_images/accounts.png)
+在「我的线路」检查每一跳，区分前置节点和最终出口。
 
-## 边界与隐私
+![我的线路](docs/showcase/routes.png)
 
-**同一时间只运行一套受管线路。** 默认保护范围限于管理器启动的窗口。管理器使用独立的本机回环端口，不改写宿主 Clash 配置、系统代理、DNS、TUN 或防火墙。专用内核的拒绝规则和进程连接采样无法提供系统级断网保护。短连接、外部登录回调、辅助进程以及实际 DNS、IPv6、WebRTC 路径需要分别核实。
+自动扫描本机 Clash Verge 缓存，也支持 YAML 文件和 HTTPS 链接。同名订阅可按到期日和流量区分，数据取决于服务商。按原顺序显示节点、别名及不兼容条目，可能含敏感信息的名称会脱敏。可按名称和协议筛选、收藏，停线后测单个节点、整份订阅或全部订阅的延时。
 
-配置库用当前 Windows 用户的 DPAPI 加密。浏览器资料、Cookie 和客户端文件仍由对应程序保管。同一 Windows 用户下的其他进程可能访问这些文件。请勿分享完整资料目录。
+![订阅与节点列表](docs/showcase/nodes.png)
 
-> **第三方直连与推荐说明**　「AI充值与中转站」是可选入口，使用本机网络直连。官渠中转包含[固定邀请链接](https://aileader.work/r/ob4df79btm)，网站可关联注册来源，推荐方可能获益。使用账号管理和线路功能不需要通过该入口注册或购买。详见[数据流与触发条件](docs/privacy.md)。
+在「环境检测」查看出口核验、解析和进程连接记录，按需打开内嵌检测页复查。节点延时、整条线路的核验耗时和下载速度各有不同的测量方式。
 
-## 构建与贡献
+![环境检测结果](docs/showcase/checks.png)
 
-源码运行和构建使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。测试还需要 Node.js。在 PowerShell 7 中执行下列命令。已有本地源码时，直接在其根目录从创建虚拟环境开始。
+</details>
+
+## 第一次使用
+
+1. **安装或解压**　运行 MSI，或将 ZIP 完整解压到新目录后运行 `AI网络管理.exe`。如已安装旧系列或同版本的旧 MSI，先从托盘「完全退出」，在 Windows「已安装的应用」卸载旧版，再安装本版。卸载保留用户资料。请勿同时运行两个版本。
+2. **创建账号**　在「概览」点「开始配置」，已有账号时点「账号管理 → 添加账号」。填写本地名称，选择入口和线路，按提示导入订阅或填写家宽资料。
+3. **核验并打开**　点「保存并验证后打开」，也可仅保存，稍后在账号卡核验出口。需要帮助时，可在应用内搜索离线图文教程。
+4. **结束使用**　选择「停止线路」或从托盘「完全退出」。关闭主窗口时，应用可能仍在托盘运行。
+
+### 保护范围
+
+默认只覆盖管理器启动的窗口。专用内核监听本机回环端口，保留原 Clash 配置、系统代理、DNS、TUN 和防火墙设置。应用未启用系统级断网保护。短连接可能漏采，外部登录回调、辅助进程、DNS、IPv6 和 WebRTC 需要分别验证。
+
+配置库使用当前 Windows 用户的 DPAPI 加密。浏览器资料、Cookie 和客户端文件由各应用保管，同一系统用户下的进程仍可能访问。移除管理器账号会保留登录目录。详见[隐私与联网范围](docs/privacy.md)。
+
+## 从源码运行
+
+使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。获取 [0.1.0 源码](https://github.com/wjc2222/ai-network-manager/tree/0.1.0) 后在项目根目录执行以下命令。
 
 ```powershell
-git clone https://github.com/wjc2222/ai-network-manager.git
-Set-Location .\ai-network-manager
-git switch --detach (Read-Host "请粘贴本历史版本的完整提交号")
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r .\windows_build\requirements.lock
 .\.venv\Scripts\python.exe -B .\scripts\prepare_core.py
 .\.venv\Scripts\python.exe -B main.py
 ```
 
-准备脚本会从上游下载并校验锁定版本。离线时给脚本传入 `--archive` 和[原始发布 ZIP](THIRD_PARTY_NOTICES.md#随包的-mihomo) 的路径。内核不提交到 Git。仅源码运行且未准备内核时，可使用系统默认安装目录下的稳定版 Verge 内核。构建要求项目内核通过校验，输出完整目录、免安装 ZIP 和当前用户 MSI。再次构建时指定新的输出目录。
+准备脚本下载并校验指定的 Mihomo 版本。离线准备时可用 `--archive` 指向[原始内核压缩包](THIRD_PARTY_NOTICES.md#随包的-mihomo)。测试还需 Node.js。每次构建请指定新的输出目录。
 
 ```powershell
 .\scripts\check.ps1 -Python .\.venv\Scripts\python.exe
 .\build.ps1 -Python .\.venv\Scripts\python.exe -OutputParent .\dist
 ```
 
-欢迎提交兼容性反馈和改进建议。请先阅读[贡献指南](CONTRIBUTING.md)，涉及凭据、登录资料或隔离缺陷时请按[安全策略](SECURITY.md)私下反馈。
+[更新记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [MIT 许可](LICENSE) · [组件许可](THIRD_PARTY_NOTICES.md)
 
-项目原创代码以 [MIT](LICENSE) 开源。第三方组件及标识归各自权利人所有，详见[第三方声明](THIRD_PARTY_NOTICES.md)。这是独立项目，与所列服务商无隶属关系。
+这是独立开源项目。各应用名称和标识归相应权利人所有。

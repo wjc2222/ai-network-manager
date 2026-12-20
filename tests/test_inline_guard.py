@@ -10,6 +10,17 @@ from claude_net import webcheck as web
 
 
 class InlineGuard(unittest.TestCase):
+    def test_direct_page_rejects_missing_and_arbitrary_selections_before_network(self):
+        with patch.dict(os.environ, clear=False), patch.object(web, "_parent_window", return_value=True), \
+                patch("PySide6.QtCore.QCoreApplication.instance", return_value=None), \
+                patch.object(web, "_configure_direct") as configure:
+            for name in ("AINET_INLINE_OWNER", "AINET_INLINE_JOB", web._SERVICE_ENV):
+                os.environ.pop(name, None)
+            self.assertEqual(web.run_inline(0, web._DIRECT_SITE, 99), 2)
+            os.environ[web._SERVICE_ENV] = "https://another.example.org/"
+            self.assertEqual(web.run_inline(0, web._DIRECT_SITE, 99), 2)
+            configure.assert_not_called()
+
     def test_recharge_referral_is_scoped_to_store_to_relay_home(self):
         store=QUrl(web.INLINE_SITES[6][1])
         self.assertEqual(web._RELAY_ENTRY, "https://aileader.work/r/ob4df79btm")
@@ -54,7 +65,7 @@ class InlineGuard(unittest.TestCase):
         self.assertEqual(web.INLINE_SITES[:4],web.SITES)
         self.assertEqual(web.INLINE_SITES[4:],(
             ("IPPure","https://ippure.com/"),("WebRTC","https://browserleaks.com/webrtc"),
-            ("AI充值与中转站","https://www.xiaoxiaoge19top.men/")))
+            ("第三方服务","https://www.xiaoxiaoge19top.men/")))
         for i,(_,url) in enumerate(web.INLINE_SITES):
             with self.subTest(i=i):
                 self.assertTrue(web._inline_allowed(QUrl(url),i,True))
