@@ -1,5 +1,6 @@
 """Two synthetic accounts, queued events and the native IP disclosure control."""
 import os, tempfile, time, threading
+import sys
 from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
@@ -22,7 +23,11 @@ class AccountIsolation(unittest.TestCase):
 
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
-        self.env=patch.dict(os.environ,{"LOCALAPPDATA":self.tmp.name})
+        settings = {"LOCALAPPDATA":self.tmp.name}
+        if sys.platform == "darwin":
+            settings["HOME"] = str(Path(self.tmp.name).resolve())
+            self.enterContext(patch("claude_net.mac_vault._key", return_value=b"A"*32))
+        self.env=patch.dict(os.environ,settings)
         self.env.start()
         self.store=Store()
         sid=uid()
@@ -195,7 +200,9 @@ class AccountIsolation(unittest.TestCase):
 
     def test_switch_clears_every_transient_and_preserves_account_settings(self):
         w=self.w
-        w.set_preference("target","browser");w.set_preference("interval",120)
+        initial = w.preference("target", "desktop")
+        other = "chrome" if initial == "browser" else "browser"
+        w.set_preference("target",other);w.set_preference("interval",120)
         w.change_block("example.org",True)
         w.logs=[("now","private")];w.filter_text="private";w.conn_kind="TCP";w.attempt="3"
         w.metrics={"connections":[{"host":"example.org"}]};w.manual={"DNS 路径":"ok"}
@@ -205,11 +212,11 @@ class AccountIsolation(unittest.TestCase):
         self.assertEqual(w.selected()["residential"]["username"],"b")
         for key in ("logs","filter_text","metrics","manual","last_env","history","speed_result","_proxy_times","_proxy_view","confirmed","attempt"):
             self.assertFalse(getattr(w,key),key)
-        self.assertEqual(w.preference("target","desktop"),"desktop")
+        self.assertEqual(w.preference("target","desktop"),initial)
         self.assertEqual(w.preference("interval",60),60)
         self.assertEqual(w.selected()["blocked"],[])
         w.switch(self.a["id"])
-        self.assertEqual(w.preference("target","desktop"),"browser")
+        self.assertEqual(w.preference("target","desktop"),other)
         self.assertEqual(w.preference("interval",60),120)
         self.assertEqual(w.selected()["blocked"],["example.org"])
         self.assertEqual(read_state(self.store)["selected"],self.a["id"])

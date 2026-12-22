@@ -1,5 +1,6 @@
 """Independent browser launchers and the legacy extension component."""
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,9 @@ class TargetSelection(unittest.TestCase):
         self.enterContext(patch.object(desktop,"chrome_executable",return_value=Path(folder)/"chrome.exe"))
         self.enterContext(patch.object(desktop,"edge_executable",return_value=Path(folder)/"msedge.exe"))
         self.enterContext(patch.dict(os.environ,{"LOCALAPPDATA":folder}))
+        if sys.platform == "darwin":
+            self.enterContext(patch.dict(os.environ, {"HOME": str(Path(folder).resolve())}))
+            self.enterContext(patch("claude_net.mac_vault._key", return_value=b"A" * 32))
         sub=dict(id=uid(),name="test",source="file",value="",nodes=[dict(name="front",server="test.example",type="http",port=80)])
         a=make_account("A",sub["id"],"HTTP","a.example.org",80,"","","1.1.1.1")
         b=make_account("B",sub["id"],"HTTP","b.example.org",80,"","","8.8.8.8")
@@ -71,25 +75,33 @@ class TargetSelection(unittest.TestCase):
 
     def test_legacy_and_per_account_target(self):
         w=self.w;self.assertEqual(w.windowTitle(),APP_NAME)
-        self.assertEqual(w.preference("target","desktop"),"desktop")
-        for key in ("desktop","browser","gemini_web","gpt_web","gpt_app","antigravity"):
+        keys = ("desktop","browser","gemini_web","gpt_web","gpt_app","antigravity")
+        if sys.platform == "darwin":
+            keys = ("browser", "gemini_web", "gpt_web", "gpt_app", "gemini_chrome")
+            for key in ("desktop", "antigravity"):
+                combo = w.scroll.widget().findChild(QComboBox, "entry_"+TARGETS[key].service)
+                self.assertEqual(combo.findData(key), -1)
+                self.assertFalse(combo.model().item(combo.count()-1).isEnabled())
+        self.assertEqual(w.preference("target","desktop"),keys[0])
+        for key in keys:
             self.choose(key)
             with patch.object(w,"start") as start:
                 primary=w.scroll.widget().findChild(QPushButton, "launch_"+key)
                 primary.click();start.assert_called_once_with(key)
         w.switch(self.b["id"]);self.assertEqual(w.preference("target","desktop"),"browser")
         self.choose("gemini_web")
-        w.switch(self.a["id"]);self.assertEqual(w.preference("target","desktop"),"antigravity")
+        w.switch(self.a["id"]);self.assertEqual(w.preference("target","desktop"),keys[-1])
         data=read_state(self.store)
-        self.assertEqual([a["target"] for a in data["accounts"]],["antigravity","gemini_web"])
+        self.assertEqual([a["target"] for a in data["accounts"]],[keys[-1],"gemini_web"])
         self.assertEqual([a["residential"]["server"] for a in data["accounts"]],["a.example.org","b.example.org"])
 
     def test_account_form_and_live_selection(self):
         w=self.w;self.choose("gemini_web")
         dlg=AccountForm(w,w.state,w.selected())
         self.assertEqual(dlg.target.currentData(),"gemini_web")
-        dlg.target.setCurrentIndex(dlg.target.findData("antigravity"));dlg.submit()
-        self.assertEqual(dlg.result_data["target"],"antigravity");dlg.deleteLater()
+        key = "gemini_chrome" if sys.platform == "darwin" else "antigravity"
+        dlg.target.setCurrentIndex(dlg.target.findData(key));dlg.submit()
+        self.assertEqual(dlg.result_data["target"],key);dlg.deleteLater()
         with patch.object(w,"session") as sess:
             self.live_session(sess);w.draw();self.choose("browser")
             sess.request.assert_not_called()
@@ -153,7 +165,7 @@ class TargetSelection(unittest.TestCase):
             self.choose("chrome")
             w.scroll.widget().findChild(QPushButton,"launch_chrome").click()
             start.assert_called_once_with("chrome")
-        self.choose("desktop")
+        self.choose("gpt_app" if sys.platform == "darwin" else "desktop")
         self.select_group("gemini_web")
         self.choose("gemini_chrome")
         self.assertEqual(w.preference("target","desktop"),"gemini_chrome")

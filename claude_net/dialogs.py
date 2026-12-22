@@ -13,7 +13,7 @@ from .reminders import DEFAULT_DAYS, describe_expiry
 from .theme import Choice, button, icon, label
 from .dialog_shell import DialogShell, form_section
 from .targets import TARGETS, WEB_BROWSERS
-from .desktop_option import desktop_option
+from .desktop_option import add_target, desktop_option, unavailable
 
 
 def safe_alias(value,default="节点"):
@@ -144,8 +144,14 @@ class AccountForm(Form):
             if key == "gpt_web":
                 desktop_option(self.target)
             if key != "gpt_app" or (existing or {}).get("target", state.get("target")) == "gpt_app":
-                self.target.addItem(t.title,key)
-        self.target.setCurrentIndex(self.target.findData((existing or {}).get("target",state.get("target","desktop"))))
+                add_target(self.target,t.title,key)
+        selected = (existing or {}).get("target", state.get("target"))
+        if selected is None:
+            from .desktop import default_web_target
+            selected = default_web_target() if unavailable("desktop") else "desktop"
+        self.target.setCurrentIndex(self.target.findData(selected))
+        if unavailable(selected):
+            self.target.setPlaceholderText("请选择可用的网页入口")
         self.route=Choice();self.route.setObjectName("routeMode")
         for key,title in ROUTE_LABELS.items():
             self.route.addItem(title,key)
@@ -390,6 +396,8 @@ class AccountForm(Form):
         super().done(result)
 
     def build_account(self):
+        if self.target.currentData() not in TARGETS:
+            raise ValueError("请选择可用的默认入口。")
         mode,sub,fixed,home=self._route_inputs()
         result=make_account(self.name.text(),sub,*home,self.ip.text(),fixed,
                             self.existing,route=mode)

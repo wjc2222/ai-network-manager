@@ -1,4 +1,6 @@
 """A product label is not a launch identity: never attach to a shared Codex package."""
+import sys
+
 from PySide6.QtCore import Qt
 
 
@@ -13,6 +15,8 @@ def registered_packages():
 
 
 def desktop_reason():
+    if sys.platform == "darwin":
+        return "macOS 暂不支持受管 ChatGPT Desktop，请选 Chrome 或 Edge 网页入口。"
     ids = {package.split("_", 1)[0].casefold() for package in registered_packages()}
     if "openai.chatgpt-desktop" in ids or "openai.chatgpt" in ids:
         return "当前桌面版本尚未通过独立资料和线路验证，请选网页入口。"
@@ -29,3 +33,17 @@ def desktop_option(combo, *, compact=False):
     combo.addItem(label, None)
     combo.setItemData(index, desktop_reason(), Qt.ToolTipRole)
     combo.model().item(index).setEnabled(False)
+
+
+def unavailable(key):
+    return sys.platform == "darwin" and key in ("desktop", "antigravity")
+
+
+def add_target(combo, title, key):
+    if unavailable(key):
+        index = combo.count()
+        combo.addItem(title + " · 暂不可用", None)
+        combo.setItemData(index, "macOS 暂不支持此桌面端，请选择 Chrome 或 Edge 网页入口。", Qt.ToolTipRole)
+        combo.model().item(index).setEnabled(False)
+    else:
+        combo.addItem(title, key)

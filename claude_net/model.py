@@ -2,10 +2,9 @@
 import hashlib
 import ipaddress
 import json
-import os
+import sys
 import re
 import uuid
-from pathlib import Path
 from urllib.parse import urlsplit,unquote
 from . import engine
 from .targets import TARGETS
@@ -61,7 +60,8 @@ def uid():
 
 
 def profile_root():
-    return Path(os.environ["LOCALAPPDATA"]) / "ClaudeNetworkManager" / "profiles"
+    from .store import data_dir
+    return data_dir() / "profiles"
 
 
 def clean_label(text):
@@ -115,6 +115,10 @@ def read_state(store):
         if not isinstance(d.setdefault(k, []),list):
             raise ValueError("本机资料不完整。")
     d.setdefault("selected","")
+    if sys.platform == "darwin" and "target" not in d:
+        from .desktop import default_web_target
+        d["target"] = default_web_target()
+        d.setdefault("web_browser", "Chrome" if d["target"] == "chrome" else "Edge")
     d.setdefault("v",1)
     validate_owners(d)
     for account in d["accounts"]:

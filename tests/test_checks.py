@@ -54,7 +54,7 @@ class ChecksTests(unittest.TestCase):
         def listen(ip,pid=45):
             return NS(family=socket.AF_INET,status="LISTEN",laddr=NS(port=10225,ip=ip),pid=pid)
         core=Path("verge-mihomo.exe")
-        with patch.object(c.psutil,"net_connections") as table, patch.object(c.psutil,"Process") as proc, \
+        with patch.object(c,"_tcp_table") as table, patch.object(c.psutil,"Process") as proc, \
              patch.object(c.engine,"_owns_listener",return_value=True), patch.object(c.engine,"find_core",return_value=core):
             proc.return_value.exe.return_value=str(core)
             proc.return_value.ppid.return_value=os.getpid()

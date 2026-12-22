@@ -1,5 +1,6 @@
 """Exercise offline help with a QWidget host, without a store, session or WebEngine."""
 import os
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -91,7 +92,8 @@ class GuideTests(unittest.TestCase):
     def test_direct_service_requires_explicit_navigation(self):
         dialog = self.host.open_guide("shop")
         details = "".join(w.text() for w in dialog.findChildren(QLabel))
-        for term in ("本机网络直连", "固定邀请链接", "推荐方可能获益"):
+        terms = (("复制网址", "固定邀请码") if sys.platform == "darwin" else ("本机网络直连", "固定邀请链接"))
+        for term in (*terms, "推荐方可能获益"):
             self.assertIn(term, details)
         QTest.keyClick(dialog, Qt.Key_Return)
         self.assertFalse(dialog.isVisible())
@@ -107,7 +109,8 @@ class GuideTests(unittest.TestCase):
                     dialog = self.host.open_guide(key)
                     self.app.processEvents()
                     details = [w.text() for w in dialog.findChildren(QLabel)]
-                    self.assertTrue(any("截图不可用" in text for text in details))
+                    self.assertEqual(any("截图不可用" in text for text in details),
+                                     any(step.image for step in guide.TOPICS[key].steps))
                     self.assertTrue(all(step.text in details for step in guide.TOPICS[key].steps))
                     self.assertEqual(dialog.findChild(QScrollArea).horizontalScrollBar().maximum(), 0)
                     dialog.findChild(QPushButton, "guideDestination").click()
@@ -118,13 +121,17 @@ class GuideTests(unittest.TestCase):
         linked = set()
         for key, topic in guide.TOPICS.items():
             captures = [step.image for step in topic.steps if step.image]
-            self.assertTrue(captures, key)
+            if sys.platform != "darwin" or key != "shop":
+                self.assertTrue(captures, key)
             for name in captures:
                 image = QImageReader(str(guide.IMAGE_DIR / (name + ".png")))
                 self.assertTrue(image.canRead(), name)
                 self.assertGreaterEqual(image.size().width(), 450, name)
                 linked.add(name)
-        self.assertEqual(linked, {p.stem for p in guide.IMAGE_DIR.glob("*.png")})
+        available = {p.stem for p in guide.IMAGE_DIR.glob("*.png")}
+        if sys.platform == "darwin":
+            available -= {"services", "external", "gemini", "google_login", "sites"}
+        self.assertEqual(linked, available)
 
     def test_zoom_and_return(self):
         # Exercise image sizing independently of the version-specific tutorial captures.

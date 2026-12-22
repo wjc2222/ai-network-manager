@@ -1,5 +1,6 @@
 """Synthetic regression checks for session and profile boundaries."""
 import os
+import sys
 import time
 import unittest
 from unittest.mock import Mock, patch
@@ -113,13 +114,21 @@ class GuardedWindow(unittest.TestCase):
             w.exit_generation += 1
             return True
         w.ask.side_effect = reconnect
-        w.start("desktop")
+        w.start("webrtc" if sys.platform == "darwin" else "desktop")
         w.switch(self.other)
         w.session.request.assert_not_called()
         w.session.stop.assert_not_called()
         self.assertFalse(w.confirmed)
         self.assertEqual(w.state["selected"], self.original)
         w.ask.side_effect = None
+        if sys.platform == "darwin":
+            for key in ("desktop", "antigravity"):
+                w.start(key)
+                w.session.request.assert_not_called()
+                self.assertIn("Mac", w.warn.call_args.args[0])
+            w.start("browser")
+            w.session.request.assert_called_with("browser", generation=6)
+            return
         for key in ("desktop", "antigravity", "desktop"):
             w.start(key)
             w.session.request.assert_called_with(key,generation=6)
@@ -155,6 +164,7 @@ class GuardedWindow(unittest.TestCase):
         self.assertIsNone(w._held_task)
         done.assert_called_once_with("ok")
 
+    @unittest.skipIf(sys.platform == "darwin", "No embedded Win32 renderer on Mac")
     def test_unconfirmed_inline_blocks_navigation_switch_save_and_exit(self):
         w = self.w
         w.goto(8)

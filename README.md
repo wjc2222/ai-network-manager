@@ -5,14 +5,18 @@
 <p align="center"><strong>给每个 AI 账号配好独立工作区和网络线路，打开前先确认出口。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi">下载安装包</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip">下载便携版</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/AI-Network-Manager-0.2.0-macOS-arm64.dmg">Mac DMG · Apple Silicon</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/SHA256SUMS-0.2.0.txt">Mac SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi">Windows 安装包</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip">Windows 便携版</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">Windows SHA-256</a> ·
   <a href="docs/guide.md">图文指南</a> ·
   <a href="README.en.md">English</a>
 </p>
 
-**0.1.0 · Windows x64 · MITNC-1.0 重建版**　内置 Mihomo 1.19.33，无需另装 Clash Verge。macOS 等平台在适配计划中，尚未发布。
+**macOS 0.2.0 · Windows x64 0.1.0**　均内置 Mihomo 1.19.33，无需另装 Clash Verge。
+
+**Mac 用户**　适用于 Apple 芯片和 macOS 13 及以上版本。打开 DMG，将应用拖入「应用程序」，安装 Chrome 或 Edge 后启动。此版本未获 Apple 公证，首次打开与校验方法见 [Mac 使用说明](docs/macos.md)。
 
 在同一台电脑上，你可以给写作用的 Claude 固定家宽出口，让个人 ChatGPT 直接走订阅节点，再为 Gemini 单独保存浏览器资料。下次使用时，选中账号，确认线路，打开工作区。日常浏览器和本机 Codex 继续沿用原来的设置。
 
@@ -28,7 +32,7 @@
 
 ![账号卡展示默认入口、线路和到期时间](docs/showcase/accounts.png)
 
-| 应用 | 网页入口 | 桌面入口 |
+| 应用 | 网页入口 | 桌面入口（仅 Windows） |
 | --- | --- | --- |
 | ChatGPT | Chrome、Edge、Edge 应用模式 | 暂未启用原生客户端，避免影响本机 Codex |
 | Claude | Chrome、Edge | 通过兼容性检查的 Claude Desktop |
@@ -57,7 +61,7 @@
 
 ![订阅与节点列表](docs/showcase/nodes.png)
 
-在「环境检测」查看出口核验、解析和进程连接记录，按需打开内嵌检测页复查。节点延时、整条线路的核验耗时和下载速度各有不同的测量方式。
+在「环境检测」查看出口核验、解析和进程连接记录，Windows 可用内嵌检测页，Mac 请复制检测网址到受管浏览器复查。节点延时、整条线路的核验耗时和下载速度各有不同的测量方式。
 
 ![环境检测结果](docs/showcase/checks.png)
 
@@ -65,7 +69,7 @@
 
 ## 第一次使用
 
-1. **安装或解压**　运行 MSI，或将 ZIP 完整解压到新目录后运行 `AI网络管理.exe`。如已安装旧系列或同版本的旧 MSI，先从托盘「完全退出」，在 Windows「已安装的应用」卸载旧版，再安装本版。卸载保留用户资料。请勿同时运行两个版本。
+1. **安装或解压**　Mac 请按上方说明安装。Windows 请运行 MSI，或将 ZIP 完整解压到新目录后运行 `AI网络管理.exe`。如已安装旧系列或同版本的旧 MSI，先从托盘「完全退出」，在 Windows「已安装的应用」卸载旧版，再安装本版。卸载保留用户资料。请勿同时运行两个版本。
 2. **创建账号**　在「概览」点「开始配置」，已有账号时点「账号管理 → 添加账号」。填写本地名称，选择入口和线路，按提示导入订阅或填写家宽资料。
 3. **核验并打开**　点「保存并验证后打开」，也可仅保存，稍后在账号卡核验出口。需要帮助时，可在应用内搜索离线图文教程。
 4. **结束使用**　选择「停止线路」或从托盘「完全退出」。关闭主窗口时，应用可能仍在托盘运行。
@@ -74,11 +78,13 @@
 
 默认只覆盖管理器启动的窗口。专用内核监听本机回环端口，保留原 Clash 配置、系统代理、DNS、TUN 和防火墙设置。应用未启用系统级断网保护。短连接可能漏采，外部登录回调、辅助进程、DNS、IPv6 和 WebRTC 需要分别验证。
 
-配置库使用当前 Windows 用户的 DPAPI 加密。浏览器资料、Cookie 和客户端文件由各应用保管，同一系统用户下的进程仍可能访问。移除管理器账号会保留登录目录。详见[隐私与联网范围](docs/privacy.md)。
+Mac 版配置使用 AES-256-GCM 加密，密钥保存在钥匙串。Windows 版使用当前用户的 DPAPI。浏览器资料、Cookie 和客户端文件由各应用保管，同一系统用户下的进程仍可能访问。移除管理器账号会保留登录目录。详见[隐私与联网范围](docs/privacy.md)。
 
 ## 从源码运行
 
-使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。在项目根目录执行以下命令。如需复现已发布的安装包，请使用 [0.1.0 源码](https://github.com/wjc2222/ai-network-manager/tree/0.1.0)。
+macOS 的运行、测试和 DMG 打包步骤见 [Mac 构建说明](docs/macos.md#从源码运行与打包)。
+
+Windows 版使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。在项目根目录执行以下命令。如需复现已发布的安装包，请使用 [0.1.0 源码](https://github.com/wjc2222/ai-network-manager/tree/0.1.0)。
 
 ```powershell
 py -3.11 -m venv .venv
@@ -100,6 +106,6 @@ Copyright (c) 2026 AI Network Manager Contributors
 
 当前源码中的项目原创内容采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 许可。该许可公开源码，排除向 Anthropic 及第 2 条定义的相关方授权。独立用户可以为自己的用途选择工具。再分发时须保留版权、许可声明和第 2 条限制。完整条件见许可原文。
 
-当前 0.1.0 重建版采用 MITNC-1.0。此前按 MIT 许可获得的旧副本仍可按原条款使用。可对照发布页的 SHA-256 校验文件区分同版本的不同构建。随附组件各自的许可保持不变。各应用名称和标识归相应权利人所有。
+自 0.1.0 重建版起采用 MITNC-1.0。此前按 MIT 许可获得的旧副本仍可按原条款使用。可对照发布页的 SHA-256 校验文件区分同版本的不同构建。随附组件各自的许可保持不变。各应用名称和标识归相应权利人所有。
 
 [更新记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [组件许可](THIRD_PARTY_NOTICES.md)

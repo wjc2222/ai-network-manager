@@ -10,6 +10,7 @@ import secrets
 import select
 import socket
 import socketserver
+import sys
 import threading
 
 PORT = 18765
@@ -29,7 +30,10 @@ def service(host):
 
 
 def baseline():
-    """Mirror only reproducible Windows manual proxy settings. Never export secrets."""
+    """Mirror only reproducible manual proxy settings. Never export secrets."""
+    if sys.platform == "darwin":
+        from .mac_proxy import browser_baseline
+        return browser_baseline(PORT)
     import winreg
     reject = {"mode":"unsupported"}
     key = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"

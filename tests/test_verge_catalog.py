@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import datetime
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -28,9 +29,10 @@ def item(key="abc", **more):
 class VergeCatalog(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch.dict(os.environ, APPDATA=tmp))
+        self.enterContext(patch.dict(os.environ, APPDATA=tmp, HOME=tmp))
         self.enterContext(patch("socket.create_connection", side_effect=AssertionError("offline")))
-        self.base = Path(tmp) / "io.github.clash-verge-rev.clash-verge-rev"
+        parent = Path(tmp) / "Library/Application Support" if sys.platform == "darwin" else Path(tmp)
+        self.base = parent / "io.github.clash-verge-rev.clash-verge-rev"
         self.cache = self.base / "profiles"
         self.cache.mkdir(parents=True)
         self.state = dict(accounts=[], subscriptions=[], selected="")

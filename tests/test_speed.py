@@ -66,7 +66,7 @@ class Speed(unittest.TestCase):
         listener = [listen(34567), listen(34568)]
         exe = Path(os.getcwd()) / "synthetic.exe"
         proc = SimpleNamespace(pid=99, ppid=os.getpid, create_time=lambda: 12.25, exe=lambda: str(exe))
-        with patch.object(checks.psutil, "net_connections", return_value=listener), \
+        with patch.object(checks, "_tcp_table", return_value=listener), \
                 patch.object(checks.psutil, "Process", return_value=proc), \
                 patch.object(checks.engine, "find_core", return_value=exe), \
                 patch.object(checks.engine, "_owns_listener", return_value=True):

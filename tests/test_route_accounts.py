@@ -1,5 +1,6 @@
 """Route shape, account migration and process isolation in the manager UI."""
 import os
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -72,6 +73,7 @@ class RouteAccounts(unittest.TestCase):
                 if route=="subscription" and page==7:
                     self.assertIn("每次启动锁定 IP",text)
 
+    @unittest.skipIf(sys.platform == "darwin", "No embedded Win32 renderer on Mac")
     def test_inline_direct_has_no_route_dependency_or_session_crossover(self):
         w=self.window(self.make("subscription"))
         with patch("claude_net.inline_panel.InlineHost.start", lambda host:None):

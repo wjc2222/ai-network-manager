@@ -136,7 +136,8 @@ class InlineHost(QFrame):
             msg = wintypes.MSG()
             until = time.monotonic() + (0.75 if self.guest else 1.8)
             while self.proc.state() != QProcess.NotRunning and time.monotonic() < until:
-                ctypes.windll.user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
+                if sys.platform == 'win32':
+                    ctypes.windll.user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)
                 self.proc.waitForFinished(20)
             if self.proc.state() != QProcess.NotRunning:
                 self.proc.kill()
@@ -255,14 +256,17 @@ def _service_start(choose):
     body.setSpacing(18)
     body.addLayout(row(label("第三方服务", "title"), None))
     info, notes = card(14)
-    notes.addLayout(row(icon_label("globe", "#4659c5", 21), label("本机直连", "section"), None))
-    network = label("这些网站通过本机网络访问，可看到本机出口 IP。账号的专用线路不适用于此处。")
+    mac = sys.platform == "darwin"
+    notes.addLayout(row(icon_label("globe", "#4659c5", 21), label("复制服务链接" if mac else "本机直连", "section"), None))
+    network = label("Mac 版仅复制网址。自行粘贴到浏览器后，网站将看到该浏览器使用的出口 IP。"
+                    if mac else "这些网站通过本机网络访问，可看到本机出口 IP。账号的专用线路不适用于此处。")
     network.setWordWrap(True)
     notes.addWidget(network)
     notes.addWidget(divider())
     for title, text in (
         ("第三方交易", "商品、付款与售后由网站处理。使用管理器无需注册或购买。"),
-        ("推荐关系", "打开 Aileader 或从商店点击它的首页链接时，会自动附加固定邀请码。"
+        ("推荐关系", "Aileader 链接包含固定邀请码，网站可关联注册来源，推荐方可能获益。" if mac else
+                 "打开 Aileader 或从商店点击它的首页链接时，会自动附加固定邀请码。"
                  "网站可关联注册来源，推荐方可能获益。"),
     ):
         line = QHBoxLayout()
@@ -296,13 +300,20 @@ def _service_start(choose):
             names.addWidget(label(subtitle, "sub"))
         heading.addLayout(names, 1)
         content.addLayout(heading)
-        launch = button(caption, "secondary", lambda _, key=entry: choose(key), "open")
-        launch.setAccessibleDescription(f"{title}，本机直连。第三方交易，Aileader 邀请链接可能使推荐方获益。")
+        if mac:
+            from .webcheck import _RELAY_ENTRY
+            def copy_link(_, link=INLINE_SITES[_DIRECT_SITE][1] if entry=="home" else _RELAY_ENTRY, name=title):
+                QApplication.clipboard().setText(link)
+                status.setText(name + "链接已复制。请在浏览器中核对域名。")
+            launch = button("复制网址", "secondary", copy_link, "copy")
+        else:
+            launch = button(caption, "secondary", lambda _, key=entry: choose(key), "open")
+        launch.setAccessibleDescription(f"{title}，第三方交易。Aileader 邀请链接可能使推荐方获益。")
         content.addWidget(launch)
         sites.addWidget(tile, 1)
     body.addLayout(sites)
-    body.addLayout(row(icon_label("lock", "#697690", 16),
-                       label("仅在你选择网站后联网。其他外部链接会先显示域名，确认后再打开。", "sub"), None))
+    status = label("复制网址不会打开网站。" if mac else "仅在你选择网站后联网。其他外部链接会先显示域名，确认后再打开。", "sub")
+    body.addLayout(row(icon_label("lock", "#697690", 16), status, None))
     body.addStretch()
     return panel
 
@@ -337,6 +348,9 @@ class InlinePanels:
             return False
         index, port, _, _ = key
         direct = index == _DIRECT_SITE
+        if sys.platform == "darwin" and direct:
+            self.layout.addWidget(_service_start(None), 1)
+            return True
         self.layout.setContentsMargins(18, 16, 18, 16)
         self.layout.setSpacing(12)
         host = self.inline_host = InlineHost(index, port, parent, current=lambda: self.inline_key()==key)

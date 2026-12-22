@@ -1,4 +1,4 @@
-"""Only synthetic nodes. Integration traffic stays on the Windows loopback."""
+"""Only synthetic nodes. Integration traffic stays on loopback."""
 import base64
 import contextlib
 import hashlib
@@ -283,7 +283,7 @@ def scratch_home():
                 time.sleep(.05)
 
 
-@unittest.skipUnless(sys.platform=="win32","requires Windows and a supported Mihomo core")
+@unittest.skipUnless(sys.platform in ("win32", "darwin"), "requires a supported OS and Mihomo core")
 class CoreIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -427,14 +427,18 @@ class CoreIntegration(unittest.TestCase):
             e.stop()
 
     def test_hy2_certificate_pin_and_tcp_payload(self):
-        openssl=Path(os.environ.get("ProgramFiles",r"C:\Program Files"))/"Git/usr/bin/openssl.exe"
-        if not openssl.is_file():self.skipTest("fixture requires Git for Windows bundled OpenSSL")
+        macos = sys.platform == "darwin"
+        openssl = (Path("/usr/bin/openssl") if macos else
+                   Path(os.environ.get("ProgramFiles",r"C:\Program Files"))/"Git/usr/bin/openssl.exe")
+        if not openssl.is_file():self.skipTest("fixture requires OpenSSL")
+        output = "/dev/stdout" if macos else "-"
         # Generate an ephemeral test certificate and key on stdout. No store changes or key files.
         generated=subprocess.run([str(openssl),"req","-x509","-newkey","ec","-pkeyopt",
-            "ec_paramgen_curve:prime256v1","-nodes","-keyout","-","-out","-",
+            "ec_paramgen_curve:prime256v1","-pkeyopt","ec_param_enc:named_curve",
+            "-nodes","-keyout",output,"-out",output,
             "-subj","/CN=front.example.net","-addext","subjectAltName=DNS:front.example.net",
             "-days","1"],capture_output=True,text=True,timeout=8,check=True,
-            creationflags=subprocess.CREATE_NO_WINDOW)
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         cert=re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----",
                        generated.stdout,re.S)[0]+"\n"
         key=re.search(r"-----BEGIN PRIVATE KEY-----.*?-----END PRIVATE KEY-----",
@@ -455,10 +459,11 @@ class CoreIntegration(unittest.TestCase):
                     "port":hy_port,"users":{"test":a["password"]},"alpn":["h3"],
                     "certificate":cert,"private-key":key}],
                  "rules":["IP-CIDR,127.0.0.1/32,DIRECT,no-resolve","MATCH,REJECT"]}
-            job=mod._Job()
+            job=mod._MacJob() if macos else mod._Job()
             server=subprocess.Popen([str(self.core),"-d",tmp,"-f","-"],stdin=subprocess.PIPE,
                 cwd=str(self.core.parent),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NO_WINDOW)
+                process_group=0 if macos else -1,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             try:
                 job.attach(server)
                 with server.stdin as stream:stream.write(json.dumps(cfg).encode())

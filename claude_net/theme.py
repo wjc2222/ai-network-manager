@@ -3,6 +3,7 @@ from PySide6.QtGui import QColor,QPen,QIcon,QPixmap,QPainter,QPainterPath,QFontD
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QComboBox,QDateTimeEdit,QListView,QLineEdit,QCheckBox,QLabel,QPushButton,QFrame,QVBoxLayout,QHBoxLayout
 import os
+import sys
 from functools import lru_cache
 from pathlib import Path
 
@@ -10,10 +11,19 @@ from .branding import brand
 
 
 FONT_OPTIONS = {"modern": "现代黑体", "system": "系统默认", "yahei": "微软雅黑 UI", "noto": "Noto Sans SC", "deng": "等线"}
+if sys.platform == "darwin":
+    FONT_OPTIONS = {"modern": "苹方", "system": "系统默认"}
 
 
 def init_fonts(app, preference="modern"):
     """Set the Qt application font. Reapply CSS to existing windows after a switch."""
+    if sys.platform == "darwin":
+        font = QFontDatabase.systemFont(QFontDatabase.GeneralFont)
+        if preference == "modern":
+            font.setFamily("PingFang SC")
+        app.setFont(font)
+        app.sendPostedEvents(None, QEvent.ApplicationFontChange)
+        return
     # A headless Qt backend can start without system font enumeration on Windows.
     if os.name=="nt" and not QFontDatabase.families(QFontDatabase.WritingSystem.SimplifiedChinese):
         fonts=Path(os.environ.get("WINDIR",r"C:\Windows"))/"Fonts"

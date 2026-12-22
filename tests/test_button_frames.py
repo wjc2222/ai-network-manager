@@ -1,5 +1,6 @@
 """Offscreen checks for rendered control frames and font changes on a small display."""
 import os
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -97,7 +98,9 @@ class ButtonFrames(unittest.TestCase):
         w.goto(9)
         installed = set(QFontDatabase.families())
         expected = {"system": "Segoe UI Variable", "yahei": "Microsoft YaHei UI", "noto": "Noto Sans SC"}
-        for key in ("yahei", "noto", "system"):
+        if sys.platform == "darwin":
+            expected = {"modern": "PingFang SC", "system": QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()}
+        for key in expected:
             with self.subTest(preference=key):
                 picker = w.scroll.widget().findChild(QComboBox, "interfaceFont")
                 picker.activated.emit(picker.findData(key))

@@ -2,7 +2,6 @@ import hashlib
 import os
 import sys
 import time
-from pathlib import Path
 
 from PySide6.QtCore import Qt,QTimer,QLockFile
 from PySide6.QtNetwork import QLocalServer,QLocalSocket
@@ -11,6 +10,11 @@ from claude_net import APP_NAME
 
 
 def run(argv):
+    if sys.platform == "darwin":
+        import certifi
+        os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+        if set(argv[1:]) & {"--inline-link", "--inline-site", "--web-check"}:
+            return 2
     if len(argv)==3 and argv[1]=="--inline-link":
         from PySide6.QtCore import QUrl
         from claude_net.webcheck import run_inline, _DIRECT_SITE
@@ -25,10 +29,11 @@ def run(argv):
         from claude_net.webcheck import run_webcheck
         return run_webcheck(int(argv[2]),int(argv[3]))
     from claude_net.theme import brand
+    from claude_net.store import data_dir
     app=QApplication(argv)
     app.setApplicationName(APP_NAME);app.setWindowIcon(brand(64))
-    home=Path(os.environ["LOCALAPPDATA"])/"ClaudeNetworkManager"
-    try:home.mkdir(parents=True,exist_ok=True)
+    home=data_dir()
+    try:home.mkdir(mode=0o700,parents=True,exist_ok=True)
     except OSError:return 2
     name="ClaudeNetManager."+hashlib.sha256(str(home.resolve()).casefold().encode()).hexdigest()[:24]
     stop="--stop" in argv; lock=QLockFile(str(home/"manager.lock"))
@@ -51,6 +56,9 @@ def run(argv):
     except Exception:
         QMessageBox.critical(None,APP_NAME,"本机配置无法解密或读取。原文件已保留，没有覆盖。");return 2
     server=QLocalServer();server.setSocketOptions(QLocalServer.UserAccessOption)
+    # A Unix socket file survives an unclean shutdown. We own the lock here.
+    if sys.platform == "darwin":
+        QLocalServer.removeServer(name)
     if not server.listen(name):
         QMessageBox.critical(None,APP_NAME,"本地管理通道未能启动。");return 3
     peers=set()
@@ -86,6 +94,16 @@ def run(argv):
             s.readyRead.connect(read)
             if s.canReadLine():read()
     server.newConnection.connect(accept)
+    if sys.platform == "darwin":
+        from PySide6.QtGui import QAction, QKeySequence
+        menu = win.menuBar().addMenu(APP_NAME)
+        menu.addAction("显示主窗口", win.restore_window)
+        quit_action = menu.addAction("完全退出", win.exit_now)
+        quit_action.setMenuRole(QAction.QuitRole)
+        quit_action.setShortcut(QKeySequence.Quit)
+        app.applicationStateChanged.connect(
+            lambda state: win.restore_window() if state == Qt.ApplicationActive
+            and not win.isVisible() and not win.closing else None)
     win.show();rc=app.exec();server.close();lock.unlock();return rc
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from .catalog_rows import masked_names, node_positions
 from pathlib import Path
+import sys
 import threading
 import time
 
@@ -153,6 +154,26 @@ def measure_route(a, n, cancel):
                 raise PendingCore(core) from None
 
 
+def _clash_listener(processes, ip, port):
+    def matches(conn):
+        return (conn.status == psutil.CONN_LISTEN and conn.laddr and conn.laddr.port == port
+                and conn.laddr.ip in {ip, "::" if ":" in ip else "0.0.0.0"})
+
+    if sys.platform == "darwin":
+        # macOS restricts system-wide socket inspection to privileged users.
+        for pid, name in processes.items():
+            if name in {"verge-mihomo", "verge-mihomo-alpha", "mihomo", "clash"}:
+                try:
+                    if any(matches(c) for c in psutil.Process(pid).net_connections(kind="tcp")):
+                        return True
+                except (psutil.Error, OSError):
+                    continue
+        return False
+    return any(matches(c) and processes.get(c.pid) in {
+        "verge-mihomo.exe", "verge-mihomo-alpha.exe", "mihomo.exe", "clash.exe"}
+        for c in psutil.net_connections(kind="tcp"))
+
+
 def clash_status():
     """Use process names and TCP listener ownership only. No controller credentials or traffic."""
     try:
@@ -162,18 +183,15 @@ def clash_status():
     try:
         processes = {p.pid: (p.info.get("name") or "").lower()
                      for p in psutil.process_iter(["name"])}
-        gui = "clash-verge.exe" in processes.values()
+        names = {"clash-verge", "clash verge"} if sys.platform == "darwin" else {"clash-verge.exe"}
+        gui = any(name in names for name in processes.values())
     except (psutil.Error, OSError):
         gui, processes = None, {}
     running = "运行中" if gui else ("未检测到进程" if gui is False else "进程未核实")
     local = "未检测到固定回环代理"
     try:
         ip, port = store._proxy_address(None)
-        conns = psutil.net_connections(kind="tcp")
-        pids = {c.pid for c in conns if c.status == psutil.CONN_LISTEN and c.laddr
-                and c.laddr.port == port and c.laddr.ip in {ip, "::" if ":" in ip else "0.0.0.0"}}
-        who = any(processes.get(pid) in {"verge-mihomo.exe", "verge-mihomo-alpha.exe",
-                                         "mihomo.exe", "clash.exe"} for pid in pids)
+        who = _clash_listener(processes, ip, port)
         local = f"本机端口 {port} · " + ("Clash 正在监听" if who else "监听归属未核实")
     except (OSError, ValueError, psutil.Error):
         pass

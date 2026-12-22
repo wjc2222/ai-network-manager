@@ -1,5 +1,6 @@
 """Offline checks for route tools. All accounts are synthetic, all stores in memory."""
 import os
+import sys
 import unittest
 from copy import deepcopy
 from unittest.mock import Mock, patch
@@ -12,6 +13,7 @@ from claude_net.model import fingerprint, validate_owners
 from claude_net.network_hub import residential_groups, reuse_residential
 from claude_net.proxy_pages import PendingCore, selection_scope
 from claude_net.subscription_view import change_favorite
+from claude_net.webcheck import INLINE_SITES
 from test_account_cards import open_window, close_window, settle
 from test_subscription_view import fixture
 
@@ -104,8 +106,14 @@ class HubTests(unittest.TestCase):
         self.widget("hubTab_sites").click()
         settle()
         sites = w.scroll.widget().findChildren(QPushButton, "diagnosticSite")
-        self.assertEqual(len(sites), 6)
-        self.assertTrue(all(b.isVisible() and not b.isEnabled() for b in sites))
+        if sys.platform == "darwin":
+            self.assertFalse(sites)
+            copies = [b for b in w.scroll.widget().findChildren(QPushButton) if b.text().startswith("复制 ")]
+            self.assertEqual({b.toolTip() for b in copies}, {url for _, url in INLINE_SITES[:6]})
+            self.assertTrue(all(b.isVisible() and b.isEnabled() for b in copies))
+        else:
+            self.assertEqual(len(sites), 6)
+            self.assertTrue(all(b.isVisible() and not b.isEnabled() for b in sites))
         self.widget("hubTab_checks").click()
         settle()
         self.widget("sampleTarget")
@@ -120,6 +128,22 @@ class HubTests(unittest.TestCase):
             w.account_id, w.actual = w.state["selected"], "1.1.1.1"
             w.environment_tab = "sites"
             w.goto(2)
+            if sys.platform == "darwin":
+                # No embedded page on Mac. Every button only copies its public
+                # link, including after a route change. Never open a browser.
+                copies = [b for b in w.scroll.widget().findChildren(QPushButton)
+                          if b.text().startswith("复制 ")]
+                self.assertEqual(len(copies), 6)
+                with patch.object(QApplication, "clipboard") as clipboard:
+                    for button, (_, url) in zip(copies, INLINE_SITES):
+                        button.click()
+                        clipboard.return_value.setText.assert_called_once_with(url)
+                        clipboard.return_value.setText.reset_mock()
+                        session.is_verified.return_value = False
+                        w.exit_generation += 1
+                show.assert_not_called()
+                w.mode, w.route_token = "idle", None
+                return
             site = self.widget("diagnosticSite")
             site.click()
             show.assert_called_once_with(0)

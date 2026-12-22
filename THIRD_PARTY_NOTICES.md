@@ -10,6 +10,12 @@ Windows 构建动态加载未经本项目修改的 Qt 6.10.2、PySide6 Essential
 - 第三方声明分为 [Qt 通用组件](windows_build/licenses/Qt-third-party.txt)和 [Qt WebEngine 等组件](windows_build/licenses/Qt-WebEngine-third-party.txt)，后者包含 Chromium 的声明。
 - 允许依照相应许可修改、重新链接和替换这些库，以及为调试这些修改而进行逆向工程。在程序退出后备份并替换 `_internal` 中 PySide6 和 shiboken6 的相应文件，保持位数、ABI 和目录结构一致。
 
+## macOS 构建
+
+Apple 芯片版使用 [Mac 依赖清单](macos_build/requirements.lock) 中的 Qt 6.10.2、PySide6 Essentials 和 Shiboken6，沿用上文的 Qt 许可与源码链接。动态库位于 `AI网络管理.app/Contents/Frameworks`，替换后需重新签名。此版本不包含 Qt WebEngine。CPython、PyInstaller、psutil、PyYAML、cryptography、cffi、pycparser、certifi 及其他组件的许可和版本清单位于 `Contents/Resources/licenses`。
+
+独立的 [Mihomo 1.19.33 macOS arm64 上游压缩包](https://github.com/MetaCubeX/mihomo/releases/download/v1.19.33/mihomo-darwin-arm64-v1.19.33.gz) SHA-256 为 `060b64b0f2c9a310831db0fe4adb2878de67bfa606c311813c1f13966aa504b6`。解压后原样放入 `Contents/Resources/core/mihomo`，SHA-256 为 `f3e8ae41397c08cbf900ce1f7c8a168285d29954e9bca5d84d69a2b2561adfe9`。下方 Mihomo 的 GPL 许可、依赖声明、对应源码及依赖源码同样适用，构建目标为 `darwin-arm64`。
+
 ## Windows 构建
 
 [打包脚本](packaging_support.py)生成的 `第三方许可说明.txt` 列出构建时的组件版本。`licenses` 目录包含 CPython、PyYAML、psutil、pywin32、PyInstaller 引导程序及其例外声明，并包含 [LibYAML](windows_build/licenses/libyaml-LICENSE.txt)、[OpenSSL](windows_build/licenses/OpenSSL-LICENSE.txt) 和 [zlib](windows_build/licenses/zlib-LICENSE.txt) 等许可文本。Microsoft 运行库适用其自身的再发行条款。分发构建时请保留相关声明和许可，并核对所用版本的源码获取方式及再发行条件。

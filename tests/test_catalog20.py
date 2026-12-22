@@ -1,6 +1,7 @@
 """UI and routing boundaries for the 0.20 subscription flow. No external accounts."""
 from copy import deepcopy
 import os
+import sys
 from pathlib import Path
 import time
 import unittest
@@ -86,7 +87,8 @@ class CatalogTests(unittest.TestCase):
             desktop=form.target.findText("ChatGPT Desktop",Qt.MatchStartsWith)
             self.assertGreaterEqual(desktop,0)
             self.assertFalse(form.target.model().item(desktop).isEnabled())
-            self.assertIn("Codex",form.target.itemData(desktop,Qt.ToolTipRole))
+            self.assertIn("macOS" if sys.platform == "darwin" else "Codex",
+                          form.target.itemData(desktop,Qt.ToolTipRole))
             form.front_eye.click()
             self.assertTrue(form._mask_ip)
             form.close()

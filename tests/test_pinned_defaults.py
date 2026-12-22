@@ -1,5 +1,6 @@
 """Offline first-account preselection and local name visibility."""
 import os
+import sys
 import unittest
 from copy import deepcopy
 from unittest.mock import Mock
@@ -186,7 +187,7 @@ class FirstAccountForm(unittest.TestCase):
     def test_local_visibility_keeps_selection_ip_and_account_data(self):
         account = make_account("QA", self.sid, "", "", 0, "", "", "1.1.1.1",
                                self.fp, route="subscription")
-        account["target"] = "desktop"
+        account["target"] = "gpt_app" if sys.platform == "darwin" else "desktop"
         self.state.pop("pending_front")
         self.state.update(accounts=[account], selected=account["id"])
         before = deepcopy(self.state)

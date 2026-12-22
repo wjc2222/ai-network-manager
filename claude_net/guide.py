@@ -1,5 +1,6 @@
 """Offline, read-only help for the manager and its configuration dialogs."""
 from pathlib import Path
+import sys
 from typing import NamedTuple
 
 from PySide6.QtCore import Qt, QRectF
@@ -105,7 +106,7 @@ TOPICS = {
         Step("查看隔离详情", "在账号卡的「更多 → 隔离详情」查看资料目录。不同入口各自保存登录资料。"
              "移除档案仍会保留本机目录，彻底退出需在对应服务中注销登录。", "accounts"),
         Step("了解范围", "管理器只管理由它启动的窗口。日常浏览器、其他程序和系统网络仍按原设置运行。"
-             "同一 Windows 用户下的其他进程可能访问本机资料，请勿复制或分享登录目录。"),
+             "同一系统用户下的其他进程可能访问本机资料，请勿复制或分享登录目录。"),
     )),
     "claude": Topic("应用登录", "app", "Claude", "网页版与 Claude Desktop", (0, "概览"), (
         Step("选择入口", "在概览选中目标账号与 Claude。网页版可选 Chrome 或 Edge。"
@@ -163,6 +164,26 @@ TOPICS = {
         Step("关闭网页", "点「返回原网站」关闭外链。点「返回服务页」关闭内嵌网页并返回本地说明。"),
     )),
 }
+
+
+if sys.platform == "darwin":
+    TOPICS["start"] = TOPICS["start"]._replace(steps=TOPICS["start"].steps[:-1] + (
+        Step("结束使用", "线路运行时关窗可能会驻留菜单栏。保存工作后，按 ⌘Q 或从菜单栏选择「完全退出」。"),
+    ))
+    for key, title, domain in (("claude", "Claude", "claude.ai"), ("gemini", "Gemini", "gemini.google.com")):
+        TOPICS[key] = TOPICS[key]._replace(title=title, subtitle="在受管浏览器中登录", steps=(
+            Step("选择入口", f"在概览选择账号和 {title}，用 Chrome 或 Edge 打开独立工作区。"),
+            Step("核对身份", f"确认网站为 {domain}。" + ("使用 Google 授权时核对账号。" if key == "gemini" else "")
+                 + "核对个人菜单中的账号，再完成「登录核对」。", "login"),
+        ))
+    checks = TOPICS["checks"].steps
+    TOPICS["checks"] = TOPICS["checks"]._replace(steps=(checks[0],
+        Step("核对公网出口", "在「网站检测」复制网址，粘贴到受管浏览器中。核对出口 IP 后回到「检测结果」，选择对应窗口记录样本。"),
+        *checks[2:]))
+    TOPICS["shop"] = TOPICS["shop"]._replace(subtitle="复制网址与推荐关系", steps=(
+        Step("核对访问范围", "复制网址后请自行选择浏览器。网站能看到该浏览器的网络出口。"),
+        TOPICS["shop"].steps[1]._replace(text="Aileader 链接包含固定邀请码，推荐方可能获益。交易与售后由第三方处理。"),
+    ))
 
 
 _STYLE = """

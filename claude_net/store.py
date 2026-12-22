@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import socket
 import ssl
+import sys
 import tempfile
 import threading
 import time
@@ -25,7 +26,10 @@ from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 MAX_SUBSCRIPTION = 3 * 1024 * 1024
 MAX_STATE = 32 * 1024 * 1024
 MAX_TRAFFIC_BYTES = 2**63 - 1
-_MAGIC = b"CNM-DPAPI-1\0"
+if sys.platform == "darwin":
+    from .mac_vault import STATE_MAGIC as _MAGIC, state_seal
+else:
+    _MAGIC = b"CNM-DPAPI-1\0"
 _TAG = "tag:yaml.org,2002:"
 _TYPES = {"ss", "vmess", "vless", "trojan", "http", "socks5", "hysteria2"}
 _RESERVED = {"DIRECT", "GLOBAL", "REJECT", "REJECT-DROP", "REJECT-NO-DROP", "PASS",
@@ -89,12 +93,25 @@ def _no_login_secrets(item, *, path=()):
             _no_login_secrets(val, path=path+(key,))
 
 
+def data_dir() -> Path:
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return base / "ClaudeNetworkManager"
+
+
 class Store:
     """A missing store is empty. Existing unreadable data is never reset on load."""
 
     def __init__(self, path=None):
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        self.path = Path(path) if path is not None else Path(base) / "ClaudeNetworkManager" / "state.dpapi"
+        filename = "state.enc" if sys.platform == "darwin" else "state.dpapi"
+        self.path = Path(path) if path is not None else data_dir() / filename
+
+    def _protect(self, data, encrypt):
+        if sys.platform == "darwin":
+            return state_seal(data, encrypt, create=encrypt and not self.path.exists())
+        return _dpapi(data, encrypt)
 
     def load(self) -> dict:
         try:
@@ -105,7 +122,7 @@ class Store:
         if len(blob) > MAX_STATE or not blob.startswith(_MAGIC):
             raise ValueError("本机资料库格式有误，原文件已保留。")
         try:
-            result = json.loads(_dpapi(blob[len(_MAGIC):], False))
+            result = json.loads(self._protect(blob[len(_MAGIC):], False))
             if not isinstance(result, dict):
                 raise ValueError()
             _no_login_secrets(result)
@@ -124,10 +141,10 @@ class Store:
             raise ValueError("资料包含不受支持的值。") from None
         if len(plain) > MAX_STATE - 4096:
             raise ValueError("资料库过大。")
-        blob = _MAGIC + _dpapi(plain, True)
+        blob = _MAGIC + self._protect(plain, True)
         if len(blob) > MAX_STATE:
             raise ValueError("资料库过大。")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         tmp = None
         try:
             with tempfile.NamedTemporaryFile(prefix=".cnm-", suffix=".tmp", delete=False,
@@ -455,6 +472,12 @@ def parse_subscription(raw_bytes: bytes) -> list[dict]:
 
 
 def _proxy_address(explicit):
+    if explicit is None and sys.platform == "darwin":
+        from .mac_proxy import download_proxy
+        try:
+            explicit = download_proxy()
+        except (ValueError, OSError):
+            raise ValueError("系统没有可用的本机 HTTP 代理。可勾选「仅本次直接下载」或导入本地 YAML。") from None
     if explicit is None:
         if os.name != "nt":
             raise ValueError("请指定本机 HTTP 代理，或导入本地 YAML。")

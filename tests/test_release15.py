@@ -1,6 +1,7 @@
 """Offline checks for the account layout and the two independent web routes."""
 from datetime import datetime, timedelta
 import os
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -75,6 +76,18 @@ class Layout(unittest.TestCase):
         self.addCleanup(close_window, w)
         w.resize(w.minimumSize())
         w.goto(8)
+        if sys.platform == "darwin":
+            self.assertIsNone(w.inline_host)
+            page = w.scroll.widget()
+            self.assertIn("推荐方可能获益", "".join(v.text() for v in page.findChildren(QLabel)))
+            buttons = [b for b in page.findChildren(QPushButton) if b.text() == "复制网址"]
+            self.assertEqual(len(buttons), 2)
+            with patch("claude_net.inline_panel.QApplication.clipboard") as clipboard:
+                for b, url in zip(buttons, (web.INLINE_SITES[web._DIRECT_SITE][1], web._RELAY_ENTRY)):
+                    b.click()
+                    clipboard.return_value.setText.assert_called_with(url)
+                    self.assertIsNone(w.inline_host)
+            return
         for entry, title in (("relay", "打开 Aileader"), ("home", "打开商店")):
             with self.subTest(entry=entry):
                 settle()

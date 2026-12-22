@@ -1,5 +1,6 @@
 """Offline window evidence and generation-bound connection controls."""
 import os
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -8,8 +9,12 @@ from PySide6.QtWidgets import QApplication, QComboBox, QDialog, QLabel, QPushBut
 
 from test_account_cards import SampleStore, close_window, example_state
 from claude_net.assessment import Review, SAMPLE_NAMES, evaluate, sample_fields
-from claude_net.targets import TARGETS
+from claude_net.targets import BROWSER_HOSTS, TARGETS
 from claude_net.window import MainWindow
+
+
+MAC = sys.platform == "darwin"
+REFERENCE = "gpt_chrome" if MAC else "inline"
 
 
 class ScopedEvidence(unittest.TestCase):
@@ -53,13 +58,18 @@ class ScopedEvidence(unittest.TestCase):
 
     def test_distinct_targets_no_address_retention_or_persistence(self):
         w = self.w
-        for key in TARGETS:
+        for key in BROWSER_HOSTS if MAC else TARGETS:
             w.on_event("app", dict(which=key, generation=2))
         w.goto(2)
         self.assertIsNotNone(w.scroll.widget().findChild(QLabel, "socketHealth"))
         self.assertEqual(len(SAMPLE_NAMES), len(TARGETS)+1)
+        available = set(BROWSER_HOSTS) if MAC else set(SAMPLE_NAMES)
+        picker = w.scroll.widget().findChild(QComboBox, "sampleTarget")
+        self.assertEqual({picker.itemData(i) for i in range(picker.count())}, available)
         with patch.object(w.store, "save") as save:
             for key, title in SAMPLE_NAMES.items():
+                if key not in available:
+                    continue
                 with self.subTest(key=key):
                     self.choose(key)
                     self.app.processEvents()
@@ -70,17 +80,20 @@ class ScopedEvidence(unittest.TestCase):
                     self.assertEqual(dialog.inputs[0].accessibleName(),
                                      "应用出口" if key in ("desktop", "antigravity") else "网站出口")
                     dialog.reject()
-                    self.record("8.8.8.8" if key == "inline" else w.actual)
-                    expected = "发现出口异常" if key == "inline" else "已核对本次样本"
+                    self.record("8.8.8.8" if key == REFERENCE else w.actual)
+                    expected = "发现出口异常" if key == REFERENCE else "已核对本次样本"
                     self.assertIn(expected, [v.text() for v in w.scroll.widget().findChildren(QLabel)])
             save.assert_not_called()
-        self.assertEqual(set(w.manual), set(SAMPLE_NAMES))
+        self.assertEqual(set(w.manual), available)
         for ip in ("8.8.8.8", w.actual):
             self.assertNotIn(ip, repr((w.manual, w.logs)))
-        with patch.object(w, "show_inline") as show:
-            w.site(0)
-            show.assert_called_once_with(0)
-            self.assertEqual(w.sample_target, "inline")
+        if MAC:
+            self.choose(REFERENCE)
+        else:
+            with patch.object(w, "show_inline") as show:
+                w.site(0)
+                show.assert_called_once_with(0)
+                self.assertEqual(w.sample_target, "inline")
         w.goto(2)
         self.assertIn("发现出口异常", [v.text() for v in w.scroll.widget().findChildren(QLabel)])
         w.reset_account_scope()
@@ -89,18 +102,23 @@ class ScopedEvidence(unittest.TestCase):
     def test_changed_window_set_retires_sample_even_while_another_page_is_open(self):
         w=self.w
         w.session.window_snapshot.return_value=frozenset({(10,101)})
+        if MAC:
+            w.on_event("app",dict(which=REFERENCE,generation=2))
+            w.session.window_snapshot.side_effect = lambda gen, port, key, instance: (
+                frozenset({(11, 110)}) if key == REFERENCE else w.session.window_snapshot.return_value)
         w.on_event("app",dict(which="chrome",generation=2))
         w.goto(2)
+        self.choose(REFERENCE)
         self.record(w.actual)
         self.choose("chrome")
         self.record(w.actual)
         w.goto(0)
         w.refresh_observation()
-        self.assertEqual(set(w.manual),{"inline","chrome"})
+        self.assertEqual(set(w.manual),{REFERENCE,"chrome"})
         w.session.window_snapshot.return_value=frozenset({(10,102)})
         w.refresh_observation()
-        self.assertEqual(set(w.manual),{"inline"})
-        self.assertEqual(set(w.sample_bindings),{"inline"})
+        self.assertEqual(set(w.manual),{REFERENCE})
+        self.assertEqual(set(w.sample_bindings),{REFERENCE})
         w.goto(2)
         self.choose("chrome")
         self.record(w.actual)
@@ -124,26 +142,29 @@ class ScopedEvidence(unittest.TestCase):
         w.on_event("app", dict(which="chrome", generation=2))
         w.on_event("app", dict(which="gpt_chrome", generation=2))
         w.goto(2)
+        self.choose(REFERENCE)
         self.record(w.actual)
         self.choose("chrome")
         self.record(w.actual)
         dialog = Review(w)
         dialog.inputs[0].setText("8.8.8.8")
         w.on_event("app_closed", dict(which="chrome", generation=2))
-        self.assertEqual(set(w.manual), {"inline"})
+        self.assertEqual(set(w.manual), {REFERENCE})
         w.on_event("app", dict(which="chrome", generation=2))
         self.choose("chrome")
         dialog.submit()
         warning.assert_called_once()
         self.assertEqual(dialog.result(), QDialog.Rejected)
         self.assertFalse(dialog.inputs[0].text())
-        self.assertEqual(set(w.manual), {"inline"})
+        self.assertEqual(set(w.manual), {REFERENCE})
         w.on_event("lost", dict(message="测试中断", generation=2))
         self.assertFalse(w.manual)
 
     @patch("claude_net.assessment.QMessageBox.warning")
     def test_route_or_selection_change_during_dialog(self, warning):
         w = self.w
+        if MAC:
+            w.on_event("app", dict(which="chrome", generation=2))
         w.goto(2)
         for attr, changed in (("port", 51822), ("route_token", object()), ("exit_generation", 3),
                               ("pending_account", "other"), ("mode", "stopping"), ("account_id", "other")):

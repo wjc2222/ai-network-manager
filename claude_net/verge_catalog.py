@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
+import unicodedata
 
 import yaml
 
@@ -120,9 +122,16 @@ def _reference(item, directory):
 _INVALID = (OSError, ValueError, TypeError, UnicodeError, yaml.YAMLError, RecursionError, OverflowError)
 
 
+def _normalized_path(path):
+    text = os.path.normcase(os.path.normpath(path))
+    # Default macOS volumes ignore case and Unicode normalization differences.
+    return unicodedata.normalize("NFC", text).casefold() if sys.platform == "darwin" else text
+
+
 def _references(base):
     if base is None:
-        appdata = os.environ.get("APPDATA")
+        appdata = (Path.home() / "Library" / "Application Support" if sys.platform == "darwin"
+                   else os.environ.get("APPDATA"))
         if not appdata:
             return [], 0
         base = Path(appdata) / "io.github.clash-verge-rev.clash-verge-rev"
@@ -150,7 +159,7 @@ def _references(base):
     # redirect a bound UID to a different cache that happens to exist.
     items = [item for item in doc["items"] if isinstance(item, dict)]
     keys = Counter(item["uid"] for item in items if isinstance(item.get("uid"), str))
-    paths = Counter(os.path.normcase(os.path.normpath(item["file"])) for item in items
+    paths = Counter(_normalized_path(item["file"]) for item in items
                     if isinstance(item.get("file"), str))
     for item in items:
         if item.get("type") not in ("remote", "local"):
@@ -158,7 +167,7 @@ def _references(base):
         try:
             key, filename = item.get("uid"), item.get("file")
             if (not isinstance(key, str) or keys[key] != 1 or not isinstance(filename, str)
-                    or paths[os.path.normcase(os.path.normpath(filename))] != 1):
+                    or paths[_normalized_path(filename)] != 1):
                 raise ValueError()
             refs.append(_reference(item, directory))
         except _INVALID:
@@ -211,7 +220,7 @@ def ignore_verge(state, sub):
 def _path_key(sub):
     value = sub.get("value")
     if sub.get("source") == "file" and isinstance(value, str):
-        return os.path.normcase(os.path.normpath(value))
+        return _normalized_path(value)
 
 
 def merge_verge(state, scan, *, restore=False):

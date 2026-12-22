@@ -1,4 +1,5 @@
 import copy
+import sys
 import threading
 from time import monotonic
 from datetime import datetime
@@ -379,11 +380,12 @@ class MainWindow(Dashboard,GuideMixin,NetworkHub,LocalSync,AccountScope,LoginRev
         right=QVBoxLayout();right.setSpacing(12)
         preferences,options=panel("运行偏好")
         line(options)
-        tray=Toggle("关闭主窗口后在托盘运行")
+        tray_title = "菜单栏" if sys.platform == "darwin" else "托盘"
+        tray=Toggle(f"关闭主窗口后在{tray_title}运行")
         tray.setChecked(self.state.get("background",True) and self.tray is not None);tray.setEnabled(bool(self.tray))
         tray.toggled.connect(lambda val:self.save(lambda d:d.update(background=val)))
-        options.addLayout(row(field("托盘运行","settingsName"),None,tray))
-        options.addWidget(note("线路运行时，关闭窗口后驻留托盘。"))
+        options.addLayout(row(field(tray_title + "运行","settingsName"),None,tray))
+        options.addWidget(note(f"线路运行时，关闭窗口后驻留{tray_title}。"))
         badges = row()
         for status, title in (("idle","未连接"), ("testing","验证中"), ("up","已验证"), ("failed","异常")):
             badges.addWidget(icon_label(tray_icon(status), size=18))
@@ -395,7 +397,7 @@ class MainWindow(Dashboard,GuideMixin,NetworkHub,LocalSync,AccountScope,LoginRev
         shortcut.setObjectName("createDesktopShortcut")
         shortcut.setAccessibleName("创建桌面快捷方式")
         shortcut.setEnabled(launcher() is not None)
-        shortcut.setToolTip("将当前程序添加到桌面" if shortcut.isEnabled() else "请在 Windows 发行版中使用")
+        shortcut.setToolTip("将当前程序添加到桌面" if shortcut.isEnabled() else "请在打包的发行版中使用")
         def create_link():
             try:
                 exe = launcher()
@@ -444,7 +446,8 @@ class MainWindow(Dashboard,GuideMixin,NetworkHub,LocalSync,AccountScope,LoginRev
         hide_nodes.toggled.connect(lambda val:self.save(lambda d:d.update(hide_nodes=val)) and self.reset_visibility())
         items.addLayout(row(field("默认隐藏节点名称","settingsName"),None,hide_nodes))
         line(items)
-        items.addWidget(note("代理凭证由 Windows 加密。移除账号配置后，本机登录目录仍会保留。"))
+        storage = "资料密钥保存在 macOS 钥匙串。" if sys.platform == "darwin" else "代理凭证由 Windows 加密。"
+        items.addWidget(note(storage + "移除账号配置后，本机登录目录仍会保留。"))
         right.addWidget(privacy, 3)
         columns.addLayout(right,1);frame.setMaximumHeight(830);self.layout.addWidget(frame,1)
     def reset_visibility(self):
@@ -651,6 +654,9 @@ class MainWindow(Dashboard,GuideMixin,NetworkHub,LocalSync,AccountScope,LoginRev
         self.reveal_timer.stop();self.reveal=None;self.mismatch=""
         self.mode="idle";self.last_error="";self.actual="";self.front="";self.probe_names=[];self.port=0;self.sockets="未采样";self.app_open.clear();self.last_check=""
     def start(self,what):
+        if sys.platform == "darwin" and what in ("desktop","antigravity"):
+            self.warn("Mac 版暂不支持此桌面客户端，请选择 Chrome 或 Edge 网页入口。")
+            return
         a=self.selected()
         if not a or self.inline_blocked or self.busy or self.closing or self.pending_account or self.mode in ("stopping","stop_failed"):return
         def context():

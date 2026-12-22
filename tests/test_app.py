@@ -1,6 +1,7 @@
 import copy
 import os
 import queue
+import sys
 import tempfile
 import time
 import unittest
@@ -72,6 +73,9 @@ class UI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
     def test_import_account_views_persistence(self):
+        if sys.platform == "darwin":
+            self.enterContext(patch("claude_net.mac_vault._key", return_value=b"A"*32))
+            self.enterContext(patch("claude_net.desktop.edge_executable", return_value=Path("edge")))
         with tempfile.TemporaryDirectory() as folder:
             store=Store(Path(folder)/"state.dpapi");w=MainWindow(store);w.show()
             try:
@@ -88,7 +92,8 @@ class UI(unittest.TestCase):
                 w.goto(9)
                 self.assertTrue(any(x.text()=="本机组件" for x in w.scroll.widget().findChildren(QLabel)))
                 w.goto(0)
-                self.assertTrue(w.scroll.widget().findChild(QPushButton,"launch_desktop").accessibleName().startswith("验证并打开 Claude"))
+                target = "browser" if sys.platform == "darwin" else "desktop"
+                self.assertTrue(w.scroll.widget().findChild(QPushButton,"launch_"+target).accessibleName().startswith("验证并打开 Claude"))
                 self.assertEqual(read_state(store)["selected"],a["id"]);self.assertNotIn(b"example.org",store.path.read_bytes())
             finally:w.close()
 

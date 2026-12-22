@@ -10,6 +10,8 @@ import re
 import socket
 import ssl
 import subprocess
+import sys
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 import psutil
@@ -39,7 +41,7 @@ def _core():
     if proc.returncode or not version:
         return "warn", "已找到内核，但版本未核实。"
     number = version[1].decode("ascii")
-    if path.name == "mihomo.exe":
+    if path.name in ("mihomo.exe", "mihomo"):
         if number != bundled_core.MIHOMO_VERSION:
             return "fail", "内置 Mihomo 版本不符，" + bundled_core.REPAIR
         return "ok", f"内置 Mihomo {number}  SHA-256 校验和版本查询正常。"
@@ -47,6 +49,9 @@ def _core():
 
 
 def _wininet():
+    if sys.platform == "darwin":
+        from .mac_proxy import system_proxy
+        return system_proxy()
     import winreg
     path = r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_READ) as k:
@@ -105,17 +110,39 @@ def _system():
 def _tun():
     stats = psutil.net_if_stats()
     active = [s for name, s in stats.items() if s.isup and
-              re.search(r"(?i)wintun|wireguard|mihomo|clash|verge|sing-box|(?:^|[^a-z])tun(?:$|[^a-z])",name)]
+              re.search(r"(?i)wintun|wireguard|mihomo|clash|verge|sing-box|^utun\d+$|(?:^|[^a-z])tun(?:$|[^a-z])",name)]
     if active:
         return "warn", "发现疑似启用的隧道网卡，未核实路由接管。"
     return "unknown", "未发现常见隧道网卡名称，不能据此判断 TUN 开关。"
+
+
+def _tcp_table(manager_pid):
+    if sys.platform != "darwin":
+        return psutil.net_connections(kind="tcp")
+    # psutil.net_connections() on macOS requires root. Restrict the query to
+    # direct children running this app's pinned executable, never all users.
+    expected = engine.find_core(for_owner=True)
+    table = []
+    for proc in psutil.Process(manager_pid).children():
+        try:
+            if Path(proc.exe()) != expected:
+                continue
+            for c in proc.net_connections(kind="tcp"):
+                table.append(SimpleNamespace(pid=proc.pid, family=c.family,
+                                             status=c.status, laddr=c.laddr))
+        except psutil.NoSuchProcess:
+            continue
+    return table
 
 
 def _owner(port, *, manager_pid=None):
     """Never probe a general system proxy or an arbitrary localhost service."""
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError
-    table = [c for c in psutil.net_connections(kind="tcp")
+    manager_pid = os.getpid() if manager_pid is None else manager_pid
+    if type(manager_pid) is not int or manager_pid <= 0:
+        raise ValueError
+    table = [c for c in _tcp_table(manager_pid)
              if c.status == psutil.CONN_LISTEN and c.laddr]
     listeners = [c for c in table if c.laddr.port == port]
     if (len(listeners) != 1 or listeners[0].family != socket.AF_INET
@@ -124,7 +151,7 @@ def _owner(port, *, manager_pid=None):
     process = psutil.Process(listeners[0].pid)
     own = [c for c in table if c.pid == process.pid]
     if (len(own)>2 or any(c.family != socket.AF_INET or c.laddr.ip!="127.0.0.1" for c in own)
-            or process.ppid() != (os.getpid() if manager_pid is None else manager_pid)
+            or process.ppid() != manager_pid
             or Path(process.exe()).absolute() != engine.find_core(for_owner=True).absolute()
             or not engine._owns_listener(process.pid, port)):
         raise ValueError

@@ -1,11 +1,12 @@
 import os
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-from PySide6.QtWidgets import QApplication,QLabel,QPushButton
+from PySide6.QtWidgets import QApplication,QComboBox,QLabel,QPushButton
 from claude_net.assessment import evaluate,observed
 from claude_net.window import MainWindow
 from claude_net.store import Store
@@ -26,6 +27,8 @@ class Panels(unittest.TestCase):
     def setUpClass(cls):cls.app=QApplication.instance() or QApplication([])
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
+        if sys.platform == "darwin":
+            self.enterContext(patch("claude_net.mac_vault.keychain_item", return_value=(0, b"M"*32)))
         self.win=w=MainWindow(Store(Path(self.tmp.name)/"local.dpapi"))
         n={"name":"demo","type":"http","server":"n.example.org","port":8443}
         s=dict(id=uid(),name="测试",nodes=[n],source="file",value="")
@@ -62,9 +65,18 @@ class Panels(unittest.TestCase):
         w.clear_evidence();self.assertFalse(w.metrics)
     def test_environment_buttons_and_report(self):
         w=self.win;w.goto(2)
-        self.assertIn("判定标准与记录",{b.text() for b in w.scroll.widget().findChildren(QPushButton)})
+        mac = sys.platform == "darwin"
+        actions = {b.text() for b in w.scroll.widget().findChildren(QPushButton)}
+        if mac:
+            self.assertNotIn("判定标准与记录", actions)
+            picker = w.scroll.widget().findChild(QComboBox, "sampleTarget")
+            self.assertFalse(picker.isEnabled())
+            self.assertEqual(picker.currentText(), "暂无受管窗口")
+        else:
+            self.assertIn("判定标准与记录", actions)
         w.scroll.widget().findChild(QPushButton,"hubTab_sites").click()
-        self.assertTrue({"IP 综合","Claude 专项","Ping0","浏览器环境"}.issubset(
+        prefix = "复制 " if mac else ""
+        self.assertTrue({prefix + title for title in ("IP 综合","Claude 专项","Ping0","浏览器环境")}.issubset(
             {b.text() for b in w.scroll.widget().findChildren(QPushButton)}))
         w.scroll.widget().findChild(QPushButton,"hubTab_checks").click()
         with patch("claude_net.checks.run_checks",return_value=[dict(name="样本",status="ok",detail="已确认")]):

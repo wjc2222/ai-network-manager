@@ -502,7 +502,7 @@ class AccountTile(QFrame):
             parent.clicked.connect(lambda: self.manager.edit_card_times(self.owner, self.product))
             parent.setToolTip("编辑额度和会员时间")
             line = QVBoxLayout(parent)
-            line.setContentsMargins(11, 8, 8, 7)
+            line.setContentsMargins(8, 8, 6, 7)
             line.setSpacing(2)
             heading = QHBoxLayout()
             heading.setSpacing(5)

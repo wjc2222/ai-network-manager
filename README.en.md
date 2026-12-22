@@ -5,14 +5,18 @@
 <p align="center"><strong>Give each AI account its own workspace and route. Check the public IP before opening it.</strong></p>
 
 <p align="center">
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/AI-Network-Manager-0.2.0-macOS-arm64.dmg">Mac DMG · Apple Silicon</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/SHA256SUMS-0.2.0.txt">Mac SHA-256</a> ·
   <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi">Windows installer</a> ·
   <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip">Portable ZIP</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">Windows SHA-256</a> ·
   <a href="docs/guide.md">Illustrated guide (Chinese)</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
-**0.1.0 · Windows x64 · MITNC-1.0 rebuild** includes Mihomo 1.19.33. Clash Verge is optional. Support for macOS and other platforms is planned.
+**macOS 0.2.0 · Windows x64 0.1.0**. Both include Mihomo 1.19.33. Clash Verge is optional.
+
+**Mac** requires Apple silicon, macOS 13 or later and a stable installation of Chrome or Edge. Drag the app from the DMG to Applications. This build uses an ad hoc signature without Apple notarization. See the [Mac guide (Chinese)](docs/macos.md) for checksums, first launch and build instructions.
 
 Use a fixed residential IP for Claude, a subscription node for ChatGPT and a separate browser profile for Gemini. Pick an account, review its route and launch the workspace. Existing browser tabs and your local Codex setup keep their settings.
 
@@ -28,7 +32,7 @@ Use a fixed residential IP for Claude, a subscription node for ChatGPT and a sep
 
 ![Accounts with default launch options, routes and reminders](docs/showcase/accounts.png)
 
-| App | Web | Desktop |
+| App | Web | Desktop (Windows only) |
 | --- | --- | --- |
 | ChatGPT | Chrome, Edge, Edge app mode | Native launch is disabled to keep local Codex separate |
 | Claude | Chrome, Edge | Compatible Claude Desktop installations |
@@ -57,7 +61,7 @@ Discover cached Clash Verge subscriptions or import YAML and HTTPS subscriptions
 
 ![Subscriptions and node list](docs/showcase/nodes.png)
 
-Review exit checks, DNS results and sampled process connections. Open embedded test pages for further checks. Node latency, full route verification time and download speed measure different things.
+Review exit checks, DNS results and sampled process connections. On Mac, copy a test URL into the managed browser. Windows offers embedded checks. Node latency, full route verification time and download speed measure different things.
 
 ![Environment checks](docs/showcase/checks.png)
 
@@ -65,7 +69,7 @@ Review exit checks, DNS results and sampled process connections. Open embedded t
 
 ## First run
 
-1. Install the MSI or extract the full ZIP into a new directory and run `AI网络管理.exe`. If an earlier MSI is installed, including another build numbered 0.1.0, fully exit from the tray and uninstall it in Windows Settings first. User data is retained. Run one version at a time.
+1. On Mac, use the DMG as described above. On Windows, install the MSI or extract the full ZIP into a new directory and run `AI网络管理.exe`. If an earlier MSI is installed, including another build numbered 0.1.0, fully exit from the tray and uninstall it in Windows Settings first. User data is retained. Run one version at a time.
 2. Start setup from Overview or add an account in Accounts. Pick a local name, a launch option and a route. Supply your own subscription or proxy details.
 3. Save, verify and open the workspace, or save the configuration for later. The app includes searchable offline guides in Chinese.
 4. Stop the route or exit from the tray. Closing the main window may leave the app running.
@@ -74,11 +78,11 @@ Review exit checks, DNS results and sampled process connections. Open embedded t
 
 Default protection covers windows launched by the manager. The dedicated core listens on loopback and leaves the host Clash configuration, system proxy, DNS, TUN and firewall settings intact. There is no system-wide kill switch. Sampling may miss short connections. Verify external login callbacks, helper processes, DNS, IPv6 and WebRTC separately.
 
-Windows DPAPI protects the settings database for the current user. Browser and client profiles remain on disk and may be accessible to other processes running as that user. Removing an account keeps its sign-in directory. See [privacy and network access](docs/privacy.md).
+On Mac, AES-256-GCM protects settings with a key stored in Keychain. Windows DPAPI protects the settings database for the current user. Browser and client profiles remain on disk and may be accessible to other processes running as that user. Removing an account keeps its sign-in directory. See [privacy and network access](docs/privacy.md).
 
 ## Build from source
 
-Use Windows x64, CPython 3.11.9 x64 and PowerShell 7. Run the following commands from the repository root. To reproduce the published packages, use the [0.1.0 source tree](https://github.com/wjc2222/ai-network-manager/tree/0.1.0).
+For macOS, follow the [Mac build instructions](docs/macos.md). For Windows, use Windows x64, CPython 3.11.9 x64 and PowerShell 7. Run the following commands from the repository root. To reproduce the published packages, use the [0.1.0 source tree](https://github.com/wjc2222/ai-network-manager/tree/0.1.0).
 
 ```powershell
 py -3.11 -m venv .venv
@@ -100,6 +104,6 @@ Copyright (c) 2026 AI Network Manager Contributors
 
 Original project material in this tree is available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). This source-available license excludes Anthropic and the other parties defined in Section 2. Independent users may choose their tools for their own purposes. Redistributors must retain the copyright notice, permission notice and Section 2 restrictions. See the license for the full terms.
 
-The current 0.1.0 rebuild uses MITNC-1.0. Copies previously distributed under MIT retain their original terms. Use the SHA-256 checksums on the release page to distinguish builds with the same version number. Bundled components retain their own licenses. Product names and marks belong to their respective owners.
+Releases starting with the 0.1.0 rebuild use MITNC-1.0. Copies previously distributed under MIT retain their original terms. Use the SHA-256 checksums on the release page to distinguish builds with the same version number. Bundled components retain their own licenses. Product names and marks belong to their respective owners.
 
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Component notices](THIRD_PARTY_NOTICES.md)

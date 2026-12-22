@@ -70,9 +70,13 @@ def _verge_core() -> Path:
 
 
 def _select_core():
-    if os.name != "nt":
-        raise EngineError("当前版本仅支持 Windows。")
     frozen = getattr(sys, "frozen", False)
+    if sys.platform == "darwin":
+        base = (Path(sys.executable).resolve().parents[1] / "Resources"
+                if frozen else Path(__file__).resolve().parents[1])
+        return base / "core" / "mihomo", True
+    if os.name != "nt":
+        raise EngineError("当前版本仅支持 Windows 和 Apple 芯片 Mac。")
     base = Path(sys.executable).parent if frozen else Path(__file__).parents[1]
     path = base / "core" / "mihomo.exe"
     try:
@@ -90,16 +94,16 @@ def _select_core():
 
 @contextmanager
 def verified_core(expected=None, *, for_owner=False):
-    """Hold the validated executable and its path through CreateProcess."""
+    """Hold the validated executable through process creation."""
     path, bundled = _select_core()
     if expected is not None and path != expected:
         raise EngineError("代理内核路径已变化，请重新验证线路。")
-    with ExitStack() as stack:
-        try:
+    try:
+        with ExitStack() as stack:
             bundled_core.pin(stack, path, bundled=bundled, for_owner=for_owner)
-        except bundled_core.CoreError as error:
-            raise EngineError(str(error)) from None
-        yield path
+            yield path
+    except bundled_core.CoreError as error:
+        raise EngineError(str(error)) from None
 
 
 def find_core(*, for_owner=False) -> Path:
@@ -108,7 +112,7 @@ def find_core(*, for_owner=False) -> Path:
 
 
 def core_label() -> str:
-    if find_core().name == "mihomo.exe":
+    if find_core().name in ("mihomo.exe", "mihomo"):
         return f"内置 Mihomo {bundled_core.MIHOMO_VERSION}"
     return "外部 Clash Verge 内核"
 
@@ -355,12 +359,38 @@ def _config(front, residential, port, blocked=(), *, route="chain"):
 
 def _free_port():
     with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
-        s.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        if os.name == "nt":
+            s.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
         s.bind(("127.0.0.1",0))
         return s.getsockname()[1]
 
 
 def _owns_listener(pid, port, controller=None, *, check_release=False):
+    if sys.platform == "darwin":
+        # System-wide socket enumeration requires root on macOS. Inspect only
+        # our child and require both listeners on IPv4 loopback, no extras.
+        import psutil
+        try:
+            proc = psutil.Process(pid)
+            ours = [(c.family, c.laddr.ip, c.laddr.port)
+                    for c in proc.net_connections(kind="tcp")
+                    if c.status == psutil.CONN_LISTEN and c.laddr]
+            if check_release:
+                return any(lp == port for _, _, lp in ours)
+            loop = (socket.AF_INET, "127.0.0.1")
+            if (not proc.is_running() or not 1 <= len(ours) <= 2
+                    or any(addr[:2] != loop for addr in ours)):
+                return False
+            ports = [lp for _, _, lp in ours]
+            if controller is not None:
+                return port != controller and set(ports) == {port, controller}
+            return ports.count(port) == 1
+        except psutil.NoSuchProcess:
+            return False
+        except (OSError, psutil.Error):
+            if check_release:
+                raise EngineStopError("无法核实专用内核的监听端口是否已释放。") from None
+            return False
     # TCP_TABLE_OWNER_PID_LISTENER, MIB_TCPROW_OWNER_PID (six 4-byte fields).
     f=ctypes.WinDLL("iphlpapi", use_last_error=True).GetExtendedTcpTable
     f.argtypes=[ctypes.c_void_p,ctypes.POINTER(wt.DWORD),wt.BOOL,wt.ULONG,ctypes.c_int,wt.ULONG]
@@ -424,6 +454,27 @@ class _Job:
     def close(self):
         if self.h:
             self.close_handle(self.h); self.h=None
+
+
+class _MacJob:
+    """The manager is Mihomo's parent. A separate pipe watches for a manager crash."""
+    _watcher = None
+
+    def attach(self, proc):
+        # Join the core's dedicated group so its ID cannot be reused while the
+        # watcher is alive. EOF means the manager exited without stopping us.
+        self._watcher = subprocess.Popen(
+            ["/bin/sh", "-c", "read -r finished || kill -KILL 0"],
+            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env={}, process_group=proc.pid)
+
+    def watching(self):
+        return self._watcher is not None and self._watcher.poll() is None
+
+    def close(self):
+        if self._watcher is not None:
+            self._watcher.communicate(b"done\n", timeout=3)
+            self._watcher = None
 
 
 def _probe(port, host, path, *, durations=None):
@@ -542,6 +593,7 @@ class Engine:
     def alive(self):
         with self._lock:
             return bool(not self._stopping and self._proc is not None and self._proc.poll() is None and self.port and
+                        (not isinstance(self._job, _MacJob) or self._job.watching()) and
                         _owns_listener(self._proc.pid,self.port,self._control))
 
     def start(self):
@@ -556,14 +608,18 @@ class Engine:
                 while self._control==port:self._control=_free_port()
                 self._secret=secrets.token_urlsafe(32)
                 self._home=tempfile.TemporaryDirectory(prefix="ClaudeNet-core-")
-                self._job=_Job()
+                macos = sys.platform == "darwin"
+                self._job = _MacJob() if macos else _Job()
                 # No inherited proxy/Go/Mihomo/debug options. Do not expose profiles in argv or logs.
                 env={k:v for k,v in os.environ.items() if k.upper() in
                      {"SYSTEMROOT","WINDIR","TEMP","TMP","SYSTEMDRIVE","TZ"}}
+                if macos:
+                    env = {"HOME": self._home.name, "TMPDIR": self._home.name}
                 with verified_core(self._core) as path:
                     self._proc=subprocess.Popen([str(path),"-d",self._home.name,"-f","-"],
                         stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                        cwd=str(path.parent),env=env,creationflags=subprocess.CREATE_NO_WINDOW)
+                        cwd=str(path.parent),env=env,process_group=0 if macos else -1,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 self._job.attach(self._proc)
                 with self._proc.stdin as stream:
                     stream.write(json.dumps({**self._cfg,"port":port,
@@ -678,7 +734,7 @@ class Engine:
 
     def _finish_stop(self):
         proc=self._proc
-        if self._job:
+        if self._job and not isinstance(self._job, _MacJob):
             self._job.close(); self._job=None
         if proc:
             if proc.stdin and not proc.stdin.closed:
@@ -700,6 +756,8 @@ class Engine:
             else:
                 raise EngineStopError("专用内核的监听端口尚未释放。")
             self._proc=None
+        if self._job:
+            self._job.close(); self._job=None
         self.port=self._control=0
         if self._home:
             for i in range(15):

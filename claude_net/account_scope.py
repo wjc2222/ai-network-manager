@@ -193,7 +193,7 @@ class AccountScope:
         v.addLayout(row(label("线路与拦截规则"),None,label("按账号保存","sub")))
         v.addLayout(row(label("测速、连接与运行记录"),None,label("切换后清空","sub")))
         v.addWidget(divider())
-        note=label("首次打开时创建专属目录。切换会保留各自的登录资料。整个管理器由同一 Windows 用户使用。","sub")
+        note=label("首次打开时创建专属目录。切换会保留各自的登录资料。整个管理器由同一系统用户使用。","sub")
         note.setWordWrap(True)
         v.addWidget(note)
         v.addLayout(row(None,button("完成","primary",dlg.accept)))

@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import os
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -72,6 +73,9 @@ class ServiceTimeUI(unittest.TestCase):
     def setUp(self):
         self.tmp=self.enterContext(tempfile.TemporaryDirectory(prefix="AI-times-"))
         self.enterContext(patch.dict(os.environ,{"LOCALAPPDATA":self.tmp}))
+        if sys.platform == "darwin":
+            self.enterContext(patch.dict(os.environ, {"HOME":str(Path(self.tmp).resolve())}))
+            self.enterContext(patch("claude_net.mac_vault._key", return_value=b"A"*32))
         for name in ("chrome_executable","edge_executable"):
             self.enterContext(patch.object(desktop,name,return_value=Path(self.tmp)/"sample.exe"))
         sub=dict(id=uid(),name="QA",nodes=[dict(name="QA",type="http",port=443,server="sample.example")],
@@ -182,16 +186,19 @@ class ServiceTimeUI(unittest.TestCase):
                 account["service_times"]={k:{"expiry":f"203{index}-12-0{i}"}
                      for i,k in enumerate(("claude","gemini","antigravity"),1)}
         self.assertTrue(self.w.save(setup));self.w.draw()
+        mac = sys.platform == "darwin"
+        google = "gemini_chrome" if mac else "antigravity"
         with patch.object(self.w,"start") as launch,patch.object(self.w.session,"request") as request:
             for i,owner in enumerate((self.a,self.b)):
                 if i:self.w.switch(owner)
                 self.assertEqual(self.values()[1],f"203{i}-12-01")
                 self.click("group_Google");self.assertEqual(self.values()[1],f"203{i}-12-02")
-                self.select_entry("Google","antigravity");self.assertEqual(self.values()[1],f"203{i}-12-03")
+                self.select_entry("Google",google)
+                self.assertEqual(self.values()[1], f"203{i}-12-02" if mac else f"203{i}-12-03")
                 self.click("group_Claude");self.assertEqual(self.values()[1],f"203{i}-12-01")
-                self.assertEqual(self.w.preference("target","desktop"),"desktop")
-                self.select_entry("Claude","browser");self.assertEqual(self.values()[1],f"203{i}-12-01")
-                self.click("group_Google");self.assertEqual(self.w.preference("target","desktop"),"antigravity")
+                self.assertEqual(self.w.preference("target","desktop"),"browser" if mac else "desktop")
+                self.select_entry("Claude","chrome" if mac else "browser");self.assertEqual(self.values()[1],f"203{i}-12-01")
+                self.click("group_Google");self.assertEqual(self.w.preference("target","desktop"),google)
             launch.assert_not_called();request.assert_not_called()
         self.assertEqual(self.w.scroll.horizontalScrollBar().maximum(),0)
 

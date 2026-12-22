@@ -15,7 +15,7 @@ from .reminders import ReminderButton
 from .route_trends import summary, MiniTrend
 from .status_panel import StatusPanel
 from .targets import TARGETS, WEB_PAIRS, BROWSER_HOSTS
-from .desktop_option import desktop_option
+from .desktop_option import add_target, desktop_option, unavailable
 from .branding import tray_icon
 from .theme import Choice, icon, icon_label, label, button, brand, row, divider, card
 
@@ -720,7 +720,7 @@ class Dashboard:
         for k,title in ((service.web, "Edge 网页"),(WEB_PAIRS[service.web], "Chrome 网页"),
                         (service.app, {"desktop":"Claude Desktop", "gpt_app":"Edge 应用模式",
                                        "antigravity":"Antigravity"}[service.app])):
-            picker.addItem(title + ("  ✓" if k in self.app_open else ""), k)
+            add_target(picker, title + ("  ✓" if k in self.app_open else ""), k)
         picker.setCurrentIndex(picker.findData(default))
         picker.setToolTip(picker.currentText()+" · 切换入口后点击右侧打开")
         picker.activated.connect(lambda i: self.change_target(picker.itemData(i)))
@@ -740,9 +740,13 @@ class Dashboard:
                 missing = True
         info = f"{program} 未找到，请切换入口" if missing else ("已启动 " if opened else
                "打开 " if self.mode == "up" else "验证并打开 ") + TARGETS[default].title
+        if unavailable(default):
+            info = "macOS 暂不支持此桌面端，请选择网页入口。"
+            picker.setPlaceholderText("请选择网页入口")
+            picker.setToolTip(info)
         launch.setToolTip(info)
         launch.setAccessibleName(info)
-        launch.setEnabled(not missing and not opened and self.can_change_target())
+        launch.setEnabled(not missing and not unavailable(default) and not opened and self.can_change_target())
         if missing:
             picker.setToolTip(info)
             picker.setItemText(picker.currentIndex(), program+" 未找到")

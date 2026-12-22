@@ -13,7 +13,7 @@ class SecretBoundaryTest(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.store = s.Store(Path(directory.name) / "synthetic.dpapi")
-        self.codec = self.enterContext(patch.object(s, "_dpapi", side_effect=lambda data, encrypt: data))
+        self.codec = self.enterContext(patch.object(self.store, "_protect", side_effect=lambda data, encrypt: data))
 
     def assert_rejected(self, data):
         path = self.store.path

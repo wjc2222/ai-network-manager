@@ -1,4 +1,4 @@
-"""Launch an isolated *application profile*. A Windows Job owns descendants.
+"""Launch an isolated application profile in a Windows Job or macOS process group.
 
 The proxy settings constrain Chromium and proxy-aware libraries, not arbitrary
 native code. This module neither installs a packet filter nor changes WinINET.
@@ -127,6 +127,8 @@ def _hash(path):
 
 
 def identify():
+    if sys.platform == "darwin":
+        return DesktopInfo(False, reason="macOS 暂不支持受管 Claude Desktop，请选择 Chrome 或 Edge 网页入口。")
     if os.name != "nt":
         return DesktopInfo(False, reason="仅支持 Windows。")
     # The registered package is resolved by Windows in the current user session.
@@ -247,10 +249,13 @@ def _fingerprint(root, path, kind):
 
 
 def _seal(data, encrypt):
+    if sys.platform == "darwin":
+        from .mac_vault import profile_seal
+        return profile_seal(data, encrypt)
     if os.name=="nt":
         from .store import _dpapi
         return _dpapi(data, encrypt)
-    # Launching desktop clients is Windows-only. Permit portable file tests.
+    # Permit portable file tests on platforms without a launcher.
     return data
 
 
@@ -335,6 +340,10 @@ def _check_links(path, *, live=False):
                             continue
                         raise
                     if stat.S_ISLNK(info.st_mode) or getattr(info,"st_file_attributes",0)&1024:
+                        if sys.platform == "darwin" and current == path:
+                            from .mac_browser import chromium_marker
+                            if chromium_marker(Path(entry.path), live):
+                                continue
                         if _inetcache_alias(path, Path(entry.path), info):
                             continue  # Scan the real IE directory once, never follow the junction.
                         raise DesktopError("资料中存在重解析点，已拒绝启动。")
@@ -426,6 +435,13 @@ def _port(port):
 
 
 def _listener(port):
+    if sys.platform == "darwin":
+        from .checks import _owner
+        try:
+            _owner(_port(port))
+        except Exception:
+            raise DesktopError("未能核实专用代理的端口及进程归属。") from None
+        return
     import psutil
     listeners = [c for c in psutil.net_connections(kind="tcp") if c.status == "LISTEN"
                  and c.laddr and c.laddr.port == _port(port)]
@@ -435,6 +451,10 @@ def _listener(port):
 
 def _check_browser_policy(browser, path):
     """Mandatory policies can override both --proxy-server and --user-data-dir."""
+    if sys.platform == "darwin":
+        from .mac_browser import check_policy
+        check_policy(browser, (*_EDGE_PROXY_POLICIES, "UserDataDir"))
+        return
     if os.name != "nt":
         return
     import winreg
@@ -493,6 +513,11 @@ def _params(path, port, kind):
         env[key] = proxy
     # Win32 environment lookups are case-insensitive.
     env["NO_PROXY"] = "127.0.0.1,localhost,::1"
+    if sys.platform == "darwin":
+        env.update(PATH="/usr/bin:/bin:/usr/sbin:/sbin", no_proxy=env["NO_PROXY"])
+        for key in ("LANG", "USER", "LOGNAME"):
+            if key in os.environ:
+                env[key] = os.environ[key]
     if kind == "claude":
         env.update(CLAUDE_USER_DATA_DIR=str(path), CLAUDE_CONFIG_DIR=str(path / "cli"))
     flags = [f"--user-data-dir={path}", f"--proxy-server={proxy}",
@@ -578,13 +603,19 @@ class ManagedApp:
         with _LOCK:
             return self._pids()
 
+    def _connections(self, pids):
+        import psutil
+        for con in psutil.net_connections(kind="tcp"):
+            if con.pid in pids:
+                yield con.pid, con
+
     def audit(self, port):
         """Sample this Job's TCP peers. UDP/short-lived flows need OS enforcement."""
         import psutil
         with _LOCK:
             pids = self._pids()
-            for con in psutil.net_connections(kind="tcp"):
-                if con.pid not in pids or not con.raddr:
+            for pid, con in self._connections(pids):
+                if not con.raddr:
                     continue
                 peer = ipaddress.ip_address(con.raddr.ip.split("%", 1)[0])
                 if getattr(peer, "ipv4_mapped", None) is not None:
@@ -595,7 +626,7 @@ class ManagedApp:
                 # Edge's native root also talks to Windows services independently
                 # of Chromium. Its other loopback traffic stays "unverified" in
                 # observe.sample. Enforce the exact proxy for network children.
-                if (self.kind in _WEB_KINDS and con.pid != self.pid
+                if (self.kind in _WEB_KINDS and pid != self.pid
                         and (con.raddr.ip != "127.0.0.1" or con.raddr.port != port)):
                     self._close(False)
                     raise DesktopError("发现受管网页连接专用代理以外的回环端口，已立即停止该窗口。")
@@ -688,6 +719,9 @@ def ensure_stopped():
 
 
 def _spawn(exe, args, env, kind, path):
+    if sys.platform == "darwin":
+        from .mac_browser import spawn
+        return spawn(exe, args, env, kind, path)
     import win32api, win32con, win32event, win32job, win32process
     from winerror import ERROR_ALREADY_EXISTS
     digest = hashlib.sha256(os.path.normcase(str(path)).encode("utf-8")).hexdigest()
@@ -755,7 +789,10 @@ def _evidence(app, port, since):
                      "Preferences", "SingletonLock", "Session Storage", "Code Cache"):
             entry = app.path / name
             try:
-                if entry.stat().st_mtime>=since:
+                if sys.platform == "darwin" and name == "SingletonLock" and entry.is_symlink():
+                    if entry.lstat().st_mtime >= since and os.readlink(entry).endswith(f"-{app.pid}"):
+                        app.profile_observed = True
+                elif entry.stat().st_mtime>=since:
                     app.profile_observed = True
                 elif name in ("Logs","logs") and entry.is_dir():
                     app.profile_observed |= any(x.is_file() and x.stat().st_mtime>=since for x in entry.iterdir())
@@ -848,6 +885,9 @@ def launch(account_dir, port, *, trusted_root=None):
 
 
 def edge_executable():
+    if sys.platform == "darwin":
+        from .mac_browser import executable
+        return executable("Edge")
     if os.name != "nt":
         raise DesktopError("仅支持 Windows 上的 Microsoft Edge。")
     for var in ("ProgramFiles(x86)", "ProgramFiles"):
@@ -868,6 +908,9 @@ def open_gemini_web(profile_dir, port, *, trusted_root=None):
 
 
 def chrome_executable():
+    if sys.platform == "darwin":
+        from .mac_browser import executable
+        return executable("Chrome")
     if os.name != "nt":
         raise DesktopError("仅支持 Windows 上的 Google Chrome。")
     for var in ("ProgramFiles", "ProgramFiles(x86)"):
@@ -876,6 +919,19 @@ def chrome_executable():
             if exe.is_absolute() and exe.is_file():
                 return exe
     raise DesktopError("未找到系统安装的 Google Chrome，不会改用其他浏览器。")
+
+
+def default_web_target():
+    """Choose an initial browser once. Never fall back when launching an account."""
+    try:
+        edge_executable()
+    except DesktopError:
+        try:
+            chrome_executable()
+            return "chrome"
+        except DesktopError:
+            pass
+    return "browser"
 
 
 def open_chrome(profile_dir, port, url=None, *, trusted_root=None):

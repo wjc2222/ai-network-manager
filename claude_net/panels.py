@@ -2,6 +2,7 @@
 from collections import deque
 from datetime import datetime
 import math
+import sys
 import threading
 from .assessment import evaluate,Review,SAMPLE_NAMES,sample_fields
 
@@ -315,6 +316,24 @@ class NetworkPanels:
         if sites:
             self.expire_samples()
             w,v=card(14)
+            if sys.platform == "darwin":
+                from PySide6.QtWidgets import QApplication
+                v.addLayout(row(label("在受管浏览器中检测","section"),None,verify))
+                tip = label("复制检测网址，粘贴到已验证线路的受管浏览器。检测站可看到该窗口的出口 IP 和浏览器信息。","sub")
+                tip.setWordWrap(True)
+                v.addWidget(tip)
+                grid=QGridLayout()
+                for i,(name,glyph) in enumerate(_SITE_BUTTONS):
+                    address = INLINE_SITES[i][1]
+                    def copy_site(_, url=address):
+                        QApplication.clipboard().setText(url)
+                        tip.setText("已复制 " + url + "，请粘贴到受管窗口，返回「检测结果」记录该窗口的样本。")
+                    action=button("复制 " + name,fn=copy_site,ic=glyph)
+                    action.setToolTip(address)
+                    grid.addWidget(action,i//3,i%3)
+                v.addLayout(grid)
+                self.layout.addWidget(w)
+                return
             v.addLayout(row(label("内嵌网页检测","section"),None,verify))
             note=label("检测站会看到线路出口 IP 和内嵌浏览器信息。结果仅代表内嵌网页。" if connected else
                        "先启动线路并验证出口，再选择检测网站。结果仅代表内嵌网页。","sub")
@@ -339,9 +358,13 @@ class NetworkPanels:
             return
         picker=Choice();picker.setObjectName("sampleTarget");picker.setAccessibleName("受测窗口")
         for key,name in SAMPLE_NAMES.items():
+            if key=="inline" and sys.platform == "darwin":
+                continue
             if key=="inline" or (connected and key in self.app_open and key in self.window_instances):
                 picker.addItem(name,key)
-        if picker.findData(self.sample_target)<0:self.sample_target="inline"
+        if not picker.count():
+            picker.addItem("暂无受管窗口","inline")
+        if picker.findData(self.sample_target)<0:self.sample_target=picker.itemData(0)
         picker.setCurrentIndex(picker.findData(self.sample_target));picker.setEnabled(picker.count()>1)
         def choose(index):
             if index<0 or self.navindex!=2 or self.scroll.widget().findChild(Choice,"sampleTarget") is not picker:return
@@ -389,7 +412,8 @@ class NetworkPanels:
             detail=label(item["detail"],"sub");detail.setWordWrap(True)
             r=row(name,detail,badge);r.setStretch(1,1);v.addLayout(r)
         self.layout.addWidget(w)
-        self._sample_card(self.sample_target)
+        if sys.platform != "darwin" or self.sample_target != "inline":
+            self._sample_card(self.sample_target)
 
     def _sample_card(self,target,*,sites=False):
         def record():
