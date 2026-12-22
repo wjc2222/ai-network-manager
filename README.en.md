@@ -97,6 +97,10 @@ The preparation script downloads and checks the pinned Mihomo release. For offli
 .\build.ps1 -Python .\.venv\Scripts\python.exe -OutputParent .\dist
 ```
 
+## Publishing a new version
+
+Windows and Mac share `__version__` in `claude_net/__init__.py`. Update the [release notes](RELEASE.md), download links in both languages and changelog together. Pushing the release notes to `main` triggers the [release workflow](.github/workflows/release.yml). Once both platforms pass tests and build successfully, one GitHub Release contains the MSI, portable ZIP, DMG, sources and checksums. Reruns preserve the assets of existing releases.
+
 ## License and copyright
 
 Copyright (c) 2026 AI Network Manager Contributors

@@ -12,7 +12,7 @@ $previousPlatform = $env:QT_QPA_PLATFORM
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
     $env:QT_QPA_PLATFORM = 'offscreen'
-    & $pythonExe -B -m unittest discover -s tests -p 'test_*.py'
+    & $pythonExe -B -m unittest discover -v -s tests -p 'test_*.py'
     $pythonExit = $LASTEXITCODE
 
     & node --test tests/test_browser_extension.cjs

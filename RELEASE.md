@@ -20,7 +20,7 @@
 
 ### 源码与许可
 
-本次在 0.1.0 补充 Mac 版，标签更新至包含双平台支持的提交。附件 `AI-Network-Manager-0.1.0-source.zip` 保留[原 Windows 构建的源码](https://github.com/wjc2222/ai-network-manager/tree/8d28d6f012f6d2249c27614df132c3ca13f1fa58)。Mac 构建使用本页的 `macOS-source.zip` 和更新后的 0.1.0 标签。Mihomo 源码和依赖源码另附。
+本次在 0.1.0 补充 Mac 版，标签更新至包含双平台支持的提交。[Mac 构建源码](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-macOS-source.zip) 对应更新后的 0.1.0 标签。[Windows 构建源码](https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-source.zip) 保留原始提交 [8d28d6f](https://github.com/wjc2222/ai-network-manager/tree/8d28d6f012f6d2249c27614df132c3ca13f1fa58)。Mihomo 源码和依赖源码另附。
 
 项目原创内容采用 [MITNC-1.0](https://github.com/wjc2222/ai-network-manager/blob/0.1.0/LICENSE)，版权归 AI Network Manager Contributors。此前按 MIT 许可获得的副本仍可按原条款使用。各组件保留其自身许可。
 

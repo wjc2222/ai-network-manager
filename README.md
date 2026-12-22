@@ -99,6 +99,10 @@ py -3.11 -m venv .venv
 .\build.ps1 -Python .\.venv\Scripts\python.exe -OutputParent .\dist
 ```
 
+## 发布新版本
+
+Windows 和 Mac 共用 `claude_net/__init__.py` 中的 `__version__`。发布前同步更新 [发布说明](RELEASE.md)、中英文下载链接和更新记录。将发布说明推送到 `main` 后，[发布工作流](.github/workflows/release.yml) 会分别测试和打包两个平台。两端都通过后，新版本的 MSI、便携 ZIP、DMG、源码和校验清单会出现在同一个 GitHub Release 中。重复运行会保留已发布版本的附件。
+
 ## 许可与版权
 
 Copyright (c) 2026 AI Network Manager Contributors

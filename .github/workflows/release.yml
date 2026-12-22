@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,12 @@ jobs:
       - run: python -m venv .venv
       - run: ./.venv/Scripts/python.exe -m pip install -r windows_build/requirements.lock
       - run: ./.venv/Scripts/python.exe -B scripts/prepare_core.py
-      - run: ./scripts/check.ps1 -Python ./.venv/Scripts/python.exe
+      - name: Test Windows and the browser extension
+        timeout-minutes: 10
+        run: |
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
+          ./scripts/check.ps1 -Python ./.venv/Scripts/python.exe
       - run: ./build.ps1 -Python ./.venv/Scripts/python.exe -OutputParent ./dist
       - uses: actions/upload-artifact@v4
         with:
@@ -95,12 +100,16 @@ jobs:
           sha256sum -c "$sums"
           for file in "$base-macOS-arm64.dmg" "$base-Windows-x64.msi" "$base-Windows-x64.zip"; do
             test -s "$file"
+            for doc in ../RELEASE.md ../README.md ../README.en.md; do
+              grep -Fq "/releases/download/$version/$file" "$doc"
+            done
           done
           if gh release view "$version" >/dev/null 2>&1; then
             echo "Release $version already exists. Preserving its published assets."
             exit 0
           fi
-          git archive --format=zip --prefix="$base/" --output="$base-source.zip" "$GITHUB_SHA"
+          git -C .. archive --format=zip --prefix="$base/" --output="dist/$base-source.zip" "$GITHUB_SHA"
+          unzip -p "$base-source.zip" "$base/claude_net/__init__.py" | grep -Fx "__version__ = \"$version\""
           gh release download 0.1.0 -p 'mihomo-1.19.33-source.zip' -p 'mihomo-1.19.33-vendor.tar.gz'
           sha256sum -c <<'CHECKSUMS'
           030a128de8be6d70ddfd6fa4c229f1158d5c42a96451fffdea929331d3cbe5b8  mihomo-1.19.33-source.zip
