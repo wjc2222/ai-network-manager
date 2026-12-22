@@ -10,16 +10,17 @@ The build prints the exact isolated temporary directory for subsequent inspectio
 [CmdletBinding()]
 param(
     [string] $Python = 'python',
-    [string] $OutputParent = (Join-Path $PSScriptRoot 'Windows-0.1.0')
+    [string] $OutputParent = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw '需要在 Windows x64 环境构建。' }
-$OutputParent = [IO.Path]::GetFullPath($OutputParent, $PWD.Path)
 $baseName = 'AI网络管理'
-$target = Join-Path $OutputParent $baseName
 $versionLine = Select-String -LiteralPath (Join-Path $PSScriptRoot 'claude_net\__init__.py') -Pattern '^__version__ = "(\d+\.\d+\.\d+)"$'
 if (@($versionLine).Count -ne 1) { throw '应用版本号无效。' }
 $appVersion = $versionLine.Matches[0].Groups[1].Value
+if (-not $OutputParent) { $OutputParent = Join-Path $PSScriptRoot "Windows-$appVersion" }
+$OutputParent = [IO.Path]::GetFullPath($OutputParent, $PWD.Path)
+$target = Join-Path $OutputParent $baseName
 $assetName = "AI-Network-Manager-$appVersion-Windows-x64"
 $archive = Join-Path $OutputParent "$assetName.zip"
 $installer = Join-Path $OutputParent "$assetName.msi"

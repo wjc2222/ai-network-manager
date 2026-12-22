@@ -1,10 +1,10 @@
 # 更新记录
 
-## 0.2.0 · macOS · Apple 芯片
+## 0.1.0 · macOS arm64 和 Windows x64
 
-- 新增 macOS 13 及以上版本的 arm64 DMG。保留 Windows 0.1.0 下载。
+- 在[同一发布页](https://github.com/wjc2222/ai-network-manager/releases/tag/0.1.0)补充适用于 macOS 13 及以上版本的 Apple 芯片 DMG。原有 Windows MSI 和便携 ZIP 保持不变，两个平台共用一份 SHA-256 校验清单。
 - 支持 Chrome 和 Edge 独立工作区、订阅与家宽线路、启动前出口核验、菜单栏控制和崩溃后进程清理。
-- 使用内置 Mihomo 1.19.33，核对内核文件与回环端口归属。仅只读检测系统代理，支持导入 Clash Verge Rev 缓存。
+- 使用内置 Mihomo 1.19.33，核对内核文件与回环端口归属。只读检测系统代理，支持导入 Clash Verge Rev 缓存。
 - 配置采用 AES-256-GCM 加密，密钥保存在 macOS 钥匙串。检测与第三方服务网址可复制到浏览器。
 - Mac 版暂不支持原生桌面客户端和内嵌检测页。首次打开及签名说明见 [Mac 使用说明](docs/macos.md)。
 

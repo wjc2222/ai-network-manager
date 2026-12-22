@@ -5,16 +5,15 @@
 <p align="center"><strong>给每个 AI 账号配好独立工作区和网络线路，打开前先确认出口。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/AI-Network-Manager-0.2.0-macOS-arm64.dmg">Mac DMG · Apple Silicon</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/SHA256SUMS-0.2.0.txt">Mac SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-macOS-arm64.dmg">Mac DMG · Apple Silicon</a> ·
   <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi">Windows 安装包</a> ·
   <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip">Windows 便携版</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">Windows SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">SHA-256 校验清单</a> ·
   <a href="docs/guide.md">图文指南</a> ·
   <a href="README.en.md">English</a>
 </p>
 
-**macOS 0.2.0 · Windows x64 0.1.0**　均内置 Mihomo 1.19.33，无需另装 Clash Verge。
+**[0.1.0](https://github.com/wjc2222/ai-network-manager/releases/tag/0.1.0) · macOS arm64 和 Windows x64**　两个平台共用版本号，均内置 Mihomo 1.19.33，无需另装 Clash Verge。
 
 **Mac 用户**　适用于 Apple 芯片和 macOS 13 及以上版本。打开 DMG，将应用拖入「应用程序」，安装 Chrome 或 Edge 后启动。此版本未获 Apple 公证，首次打开与校验方法见 [Mac 使用说明](docs/macos.md)。
 
@@ -84,7 +83,7 @@ Mac 版配置使用 AES-256-GCM 加密，密钥保存在钥匙串。Windows 版�
 
 macOS 的运行、测试和 DMG 打包步骤见 [Mac 构建说明](docs/macos.md#从源码运行与打包)。
 
-Windows 版使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。在项目根目录执行以下命令。如需复现已发布的安装包，请使用 [0.1.0 源码](https://github.com/wjc2222/ai-network-manager/tree/0.1.0)。
+Windows 版使用 Windows x64、CPython 3.11.9 x64 和 PowerShell 7。在项目根目录执行以下命令。如需复现 0.1.0 已发布的 Windows 安装包和便携版，请使用[原 Windows 构建提交 8d28d6f](https://github.com/wjc2222/ai-network-manager/tree/8d28d6f012f6d2249c27614df132c3ca13f1fa58)。
 
 ```powershell
 py -3.11 -m venv .venv

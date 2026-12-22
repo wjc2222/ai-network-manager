@@ -1,0 +1,114 @@
+name: Windows and macOS release
+
+on:
+  push:
+    branches: [main]
+    paths: [RELEASE.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - run: test "$(uname -m)" = arm64
+      - run: python -m pip install -r macos_build/requirements.lock
+      - run: python scripts/prepare_core.py
+      - run: python -B scripts/check_macos.py
+      - run: node --test tests/test_browser_extension.cjs
+      - run: python macos_build/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS-*.txt
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: '1'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.9'
+          architecture: x64
+      - run: python -m venv .venv
+      - run: ./.venv/Scripts/python.exe -m pip install -r windows_build/requirements.lock
+      - run: ./.venv/Scripts/python.exe -B scripts/prepare_core.py
+      - run: ./scripts/check.ps1 -Python ./.venv/Scripts/python.exe
+      - run: ./build.ps1 -Python ./.venv/Scripts/python.exe -OutputParent ./dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/*-Windows-x64.msi
+            dist/*-Windows-x64.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    concurrency: publish-desktop-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: dist
+      - name: Verify both platforms and publish one new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'from claude_net import __version__; print(__version__)')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base="AI-Network-Manager-$version"
+          sums="SHA256SUMS-$version.txt"
+          cd dist
+          sha256sum -c "$sums"
+          for file in "$base-macOS-arm64.dmg" "$base-Windows-x64.msi" "$base-Windows-x64.zip"; do
+            test -s "$file"
+          done
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "Release $version already exists. Preserving its published assets."
+            exit 0
+          fi
+          git archive --format=zip --prefix="$base/" --output="$base-source.zip" "$GITHUB_SHA"
+          gh release download 0.1.0 -p 'mihomo-1.19.33-source.zip' -p 'mihomo-1.19.33-vendor.tar.gz'
+          sha256sum -c <<'CHECKSUMS'
+          030a128de8be6d70ddfd6fa4c229f1158d5c42a96451fffdea929331d3cbe5b8  mihomo-1.19.33-source.zip
+          7ac4d4da0e6a29ef6ed18d2cf8f4c58d361d049ae364fd841acc883aa3a9e1cc  mihomo-1.19.33-vendor.tar.gz
+          CHECKSUMS
+          assets=("$base-macOS-arm64.dmg" "$base-Windows-x64.msi" "$base-Windows-x64.zip"
+                  "$base-source.zip" "mihomo-1.19.33-source.zip" "mihomo-1.19.33-vendor.tar.gz")
+          sha256sum "${assets[@]}" > "$sums"
+          gh release create "$version" --target "$GITHUB_SHA" \
+            --title "AI 网络管理 $version · Windows x64 + macOS arm64" \
+            --notes-file ../RELEASE.md "${assets[@]}" "$sums"

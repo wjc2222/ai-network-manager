@@ -5,16 +5,15 @@
 <p align="center"><strong>Give each AI account its own workspace and route. Check the public IP before opening it.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/AI-Network-Manager-0.2.0-macOS-arm64.dmg">Mac DMG · Apple Silicon</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.2.0/SHA256SUMS-0.2.0.txt">Mac SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-macOS-arm64.dmg">Mac DMG · Apple Silicon</a> ·
   <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.msi">Windows installer</a> ·
   <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/AI-Network-Manager-0.1.0-Windows-x64.zip">Portable ZIP</a> ·
-  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">Windows SHA-256</a> ·
+  <a href="https://github.com/wjc2222/ai-network-manager/releases/download/0.1.0/SHA256SUMS-0.1.0.txt">SHA-256 checksums</a> ·
   <a href="docs/guide.md">Illustrated guide (Chinese)</a> ·
   <a href="README.md">简体中文</a>
 </p>
 
-**macOS 0.2.0 · Windows x64 0.1.0**. Both include Mihomo 1.19.33. Clash Verge is optional.
+**[0.1.0](https://github.com/wjc2222/ai-network-manager/releases/tag/0.1.0) · macOS arm64 and Windows x64**. Both builds include Mihomo 1.19.33. Clash Verge is optional.
 
 **Mac** requires Apple silicon, macOS 13 or later and a stable installation of Chrome or Edge. Drag the app from the DMG to Applications. This build uses an ad hoc signature without Apple notarization. See the [Mac guide (Chinese)](docs/macos.md) for checksums, first launch and build instructions.
 
@@ -82,7 +81,7 @@ On Mac, AES-256-GCM protects settings with a key stored in Keychain. Windows DPA
 
 ## Build from source
 
-For macOS, follow the [Mac build instructions](docs/macos.md). For Windows, use Windows x64, CPython 3.11.9 x64 and PowerShell 7. Run the following commands from the repository root. To reproduce the published packages, use the [0.1.0 source tree](https://github.com/wjc2222/ai-network-manager/tree/0.1.0).
+For macOS, follow the [Mac build instructions](docs/macos.md). For Windows, use Windows x64, CPython 3.11.9 x64 and PowerShell 7. Run the following commands from the repository root. To reproduce the published Windows 0.1.0 installer and portable ZIP, use the [original Windows build commit 8d28d6f](https://github.com/wjc2222/ai-network-manager/tree/8d28d6f012f6d2249c27614df132c3ca13f1fa58).
 
 ```powershell
 py -3.11 -m venv .venv
