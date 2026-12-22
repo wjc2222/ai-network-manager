@@ -1,4 +1,4 @@
-**0.1.0 同时提供 Windows x64 和 Apple 芯片 Mac 版本。** 两个平台都内置 Mihomo 1.19.33，无需另装 Clash Verge。
+**0.1.0 同时提供 Windows x64 和 Apple 芯片 Mac 版本。** 本次新增 Mac 安装镜像，已安装 Windows 0.1.0 当前构建的用户无需更新。两个平台都内置 Mihomo 1.19.33，无需另装 Clash Verge。
 
 | 系统 | 下载 |
 | --- | --- |
@@ -9,7 +9,7 @@
 
 ### 安装
 
-- **Windows**　原有 MSI 和 ZIP 保持不变。已安装同一构建的用户无需重装。从旧版 MSI 升级时，先从托盘完全退出，在「已安装的应用」中卸载旧版，用户资料会保留。便携版请解压到新目录，运行 `AI网络管理.exe`。
+- **Windows**　原有 MSI 和 ZIP 保持不变。从旧版 MSI 升级时，先从托盘完全退出，在「已安装的应用」中卸载旧版，用户资料会保留。便携版请解压到新目录，运行 `AI网络管理.exe`。
 - **Mac**　将「AI网络管理」拖入 Applications，再从「应用程序」启动。请安装 Chrome 或 Edge 稳定版。此构建采用本地签名，未经 Apple Developer ID 签名或公证。如系统无法验证开发者，核对来源与校验值后请参考 [Apple 的打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。
 
 ### 工作区与线路
