@@ -1,0 +1,67 @@
+name: macOS release
+
+on:
+  push:
+    branches: [main]
+    paths: [macos_build/release.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - id: version
+        run: |
+          test "$(uname -m)" = arm64
+          python -c 'from claude_net import __version__; print("version=" + __version__)' >> "$GITHUB_OUTPUT"
+      - run: python -m pip install -r macos_build/requirements.lock
+      - run: python scripts/prepare_core.py
+      - run: python scripts/check_macos.py
+      - run: node --test tests/test_browser_extension.cjs
+      - run: python macos_build/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: |
+            dist/*.dmg
+            dist/SHA256SUMS-*.txt
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist
+      - name: Publish this commit and its verified disk image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd dist
+          sha256sum -c "SHA256SUMS-$VERSION.txt"
+          gh release create "$VERSION" --target "$GITHUB_SHA" \
+            --title "AI 网络管理 $VERSION · macOS (Apple Silicon)" \
+            --notes-file ../macos_build/release.md \
+            "AI-Network-Manager-$VERSION-macOS-arm64.dmg" "SHA256SUMS-$VERSION.txt"
